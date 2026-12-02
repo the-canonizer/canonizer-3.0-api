@@ -21,6 +21,15 @@ $router->get('/', function () use ($router) {
     return $router->app->version();
 });
 
+$router->get('/api/health', function () use ($router) {
+    return response()->json([
+        'status' => 'ok',
+        'app' => env('APP_NAME', 'Canonizer'),
+        'framework' => $router->app->version(),
+        'timestamp' => date('c'),
+    ]);
+});
+
 $router->post('/oauth/token', ['uses' => '\Dusterio\LumenPassport\Http\Controllers\AccessTokenController@issueToken']);
 
 
@@ -48,6 +57,12 @@ $router->group(['prefix' => 'api/v3'], function() use ($router)
     $router->post('/user/login',['uses' => 'UserController@loginUser']);
     // $router->post('/user/login',['uses' => 'UserController@loginUser', 'middleware' => 'checkstatus']);
     $router->post('/register','UserController@createUser');
+
+    // Passkey (WebAuthn) login, an optional method alongside password/social
+    // Public, so throttled; kept outside the Xss group on purpose: the bodies are opaque
+    // base64url/cryptographic blobs (strip_tags could only corrupt them) and nothing is rendered.
+    $router->post('/auth/passkey/login-options', ['uses' => 'PasskeyController@loginOptions', 'middleware' => 'throttle:30,1']);
+    $router->post('/auth/passkey/login-verify', ['uses' => 'PasskeyController@loginVerify', 'middleware' => 'throttle:20,1']);
 
     //Route Group to access api with client token
     $router->group(['middleware' => ['Xss','client']], function() use ($router) 
@@ -129,6 +144,12 @@ $router->group(['prefix' => 'api/v3'], function() use ($router)
         $router->post('/create/user/tags', 'TagController@createUserTags');
         $router->post('get-activity-log','ActivityController@getActivityLog');
     
+        //PasskeyController
+        $router->post('/auth/passkey/register-options', 'PasskeyController@registerOptions');
+        $router->post('/auth/passkey/register-verify', 'PasskeyController@registerVerify');
+        $router->get('/auth/passkeys', 'PasskeyController@index');
+        $router->delete('/auth/passkeys/{id:[0-9]+}', 'PasskeyController@destroy');
+
         //UserController
         $router->get('/user/logout','UserController@logoutUser');
         $router->get('/user/social/list','UserController@socialList');
