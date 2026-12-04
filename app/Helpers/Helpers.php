@@ -27,7 +27,7 @@ class Helpers
         }
     }
 
-    public static function renderParentsCampTree($topic_num, $camp_num)
+    public static function renderParentsCampTree($topic_num, $camp_num, array $visited = [])
     {
         $camp = Camp::where([
             'camp_num' => $camp_num,
@@ -40,14 +40,21 @@ class Helpers
             return [];
         }
 
-        if ($camp && is_null($camp->parent_camp_num)) {
+        // Stop at the root, and on a parent chain that loops back (e.g. camp 1 with parent 1).
+        $visited[] = $camp->camp_num;
+        if (is_null($camp->parent_camp_num) || in_array($camp->parent_camp_num, $visited)) {
             return [$camp->camp_num];
         }
 
-        return array_merge([$camp->camp_num], self::renderParentsCampTree($topic_num, $camp->parent_camp_num));
+        return array_merge([$camp->camp_num], self::renderParentsCampTree($topic_num, $camp->parent_camp_num, $visited));
     }
 
     public static function renderParentCampLinks($topic_num, $camp_num, $topic_name, $withLinks = false, $change_type = null, $iteration = 0) // Always place $iteration as the last parameter
+    {
+        return self::renderParentCampLinksGuarded($topic_num, $camp_num, $topic_name, $withLinks, $change_type, $iteration, []);
+    }
+
+    private static function renderParentCampLinksGuarded($topic_num, $camp_num, $topic_name, $withLinks, $change_type, $iteration, array $visited)
     {
         $seprator = '<img src="' . env('APP_URL') . '/assets/images/seprator.png" alt="seprator" />';
         $filter['topicNum'] = $topic_num;
@@ -58,14 +65,23 @@ class Helpers
             return "";
         }
 
-        if (is_null($camp->parent_camp_num)) {
+        // A camp that is its own parent (e.g. camp 1 with parent 1) is the root.
+        if (is_null($camp->parent_camp_num) || $camp->parent_camp_num == $camp->camp_num) {
             $topicLink = Topic::topicLink($topic_num, $topic_name, 1);
             return self::createLink($topic_name . ($change_type === 'camp' && $camp_num === 1 && $iteration == 0 ? ' ' . $seprator . ' ' . $camp->camp_name : ''), $topicLink) ?? $camp->camp_name;
         }
 
         $campLink = Topic::topicLink($topic_num, $topic_name, $camp->camp_num, $camp->camp_name);
 
-        return self::renderParentCampLinks($topic_num, $camp->parent_camp_num, $topic_name, $withLinks, $change_type, ++$iteration) . ' ' . $seprator . ' ' . self::createLink($camp->camp_name, $campLink);
+        // The parent chain loops back to a camp already rendered: stop at the topic link.
+        $visited[] = $camp->camp_num;
+        if (in_array($camp->parent_camp_num, $visited)) {
+            $prefix = self::createLink($topic_name, Topic::topicLink($topic_num, $topic_name, 1));
+        } else {
+            $prefix = self::renderParentCampLinksGuarded($topic_num, $camp->parent_camp_num, $topic_name, $withLinks, $change_type, ++$iteration, $visited);
+        }
+
+        return $prefix . ' ' . $seprator . ' ' . self::createLink($camp->camp_name, $campLink);
     }
 
     private static function createLink($text, $link)
