@@ -279,8 +279,7 @@ class Util
                 'updateAll' => $updateAll,
                 'camp_num'  => $campNum,
                 'isUniqueJob' => true,
-                'additional_info' => $additionalInfo,
-                'endpointCSStore' => env('CS_STORE_TREE')
+                'additional_info' => $additionalInfo
             ];
             // Dispatch job when create a camp/topic
             if ($delay) {
@@ -310,8 +309,7 @@ class Util
                             'asOf'      => $asOf,
                             'updateAll' => 1,
                             'camp_num'  => $campNum,
-                            'additional_info' => $additionalInfo,
-                            'endpointCSStore' => env('CS_STORE_TREE')
+                            'additional_info' => $additionalInfo
                         ];
                         // Dispact job when create a camp
                         dispatch(new CanonizerService($canonizerServiceData))->onQueue(env('QUEUE_SERVICE_NAME'));
@@ -631,7 +629,6 @@ class Util
                 'old_parent_id' => $old_parent_id,
                 'new_parent_id' => $new_parent_id,
                 'isUniqueJob' => false,
-                'endpointCSStore' => env('CS_STORE_TIMELINE'),
                 'id' => $id,
                 'url'=>$timeline_url
             ];
@@ -662,7 +659,6 @@ class Util
                             'type' => $type,
                             'old_parent_id' => $old_parent_id,
                             'new_parent_id' => $new_parent_id,
-                            'endpointCSStore' => env('CS_STORE_TIMELINE'),
                             'id' => $id,
                             'url'=>$timeline_url
                         ];

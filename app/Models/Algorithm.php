@@ -352,8 +352,8 @@ class Algorithm extends Model
         $totalEthers = 0;
 
         $method = "POST";
-        $url = env('ETHER_URL');
-        $apiKey = env('ETHER_KEY');
+        $url = config('services.ether.url');
+        $apiKey = config('services.ether.key');
         $etherUrl = $url . $apiKey;
         $headers = array(
             "Accept-Encoding: gzip, deflate",

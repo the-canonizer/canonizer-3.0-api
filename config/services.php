@@ -36,5 +36,9 @@ return [
     // Empty disables the token option.
     'canonizer' => [
         'api_token' => env('API_TOKEN'),
+        // Queue the tree jobs run on; TreeController checks it for a pending job.
+        'queue_name' => env('QUEUE_NAME'),
+        // Root URL for tree/timeline links when the request has no Referer. Empty = relative links.
+        'referer_url' => env('REFERER_URL', ''),
     ],
 ];

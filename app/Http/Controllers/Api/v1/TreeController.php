@@ -52,7 +52,7 @@ class TreeController extends Controller
 
             if (in_array($algorithm, $algorithms) && !$fetchTopicHistory && !$commandStatus) {
                 $conditions = (new TreeService())->getConditions($topicNumber, $algorithm, $asOfDate);
-                $isLastJobPending = DB::table('jobs')->where('queue', env('QUEUE_NAME'))->where('model_id', $topicNumber)->orWhere('unique_id', $topicId)->first();
+                $isLastJobPending = DB::table('jobs')->where('queue', config('services.canonizer.queue_name'))->where('model_id', $topicNumber)->orWhere('unique_id', $topicId)->first();
                 $latestProcessedJobStatus = DB::table('processed_jobs')->where('topic_num', $topicNumber)->orderBy('id', 'desc')->first();
 
                 if ($isLastJobPending || $asOf == "review") {

@@ -160,7 +160,7 @@ class TreeService
 
     public function getRootUrl($request){
          $url = rtrim((string) request()->headers->get('referer'), "/");
-         $rootUrl = $url !== '' ? $url : (string) env('REFERER_URL', '');
+         $rootUrl = $url !== '' ? $url : (string) config('services.canonizer.referer_url', '');
          return $rootUrl;
     }
 

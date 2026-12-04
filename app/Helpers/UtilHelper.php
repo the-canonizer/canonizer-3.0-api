@@ -23,7 +23,7 @@ class UtilHelper
     public function getCronRunDateString()
     {
         $cronDate = env('CS_CRON_DATE');
-        $cronDate = isset($cronDate) ? strtotime($cronDate) : strtotime(date('Y-m-d'));
+        $cronDate = (isset($cronDate) && $cronDate !== '') ? strtotime($cronDate) : strtotime(date('Y-m-d'));
         return $cronDate;
     }
 

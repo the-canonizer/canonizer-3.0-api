@@ -171,13 +171,9 @@ class InProcessRecomputeJobsTest extends TestCase
 
     public function test_root_url_falls_back_without_referer(): void
     {
-        putenv('REFERER_URL=https://fallback.test');
-        try {
-            $this->assertSame('https://fallback.test', (new TreeService())->getRootUrl([]));
-            $this->assertSame('https://fallback.test', (new TimelineService())->getRootUrl([]));
-        } finally {
-            putenv('REFERER_URL');
-        }
+        config(['services.canonizer.referer_url' => 'https://fallback.test']);
+        $this->assertSame('https://fallback.test', (new TreeService())->getRootUrl([]));
+        $this->assertSame('https://fallback.test', (new TimelineService())->getRootUrl([]));
     }
 
     public function test_no_cs_app_url_left_in_app(): void
