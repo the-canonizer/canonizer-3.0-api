@@ -33,8 +33,27 @@ class TimelineGetApiTest extends TestCase
 
     public function testWithCorrectValuesForValidResponseStructure()
     {
+        // Seed our own topic + agreement camp: the testing DB has no fixed topic 238.
+        $submitTime = time() - 60;
+        $nickname = \App\Models\Nickname::factory()->create();
+        $topic = \App\Models\Topic::factory()->create([
+            'submitter_nick_id' => $nickname->id,
+            'submit_time' => $submitTime,
+            'go_live_time' => $submitTime,
+        ]);
+        \App\Models\Camp::factory()->create([
+            'topic_num' => $topic->topic_num,
+            'camp_num' => 1,
+            'parent_camp_num' => null,
+            'camp_name' => 'Agreement',
+            'submitter_nick_id' => $nickname->id,
+            'title' => $topic->topic_name,
+            'submit_time' => $submitTime,
+            'go_live_time' => $submitTime,
+        ]);
+
         $response = $this->json('POST', '/api/v1/timeline/get', [
-            'topic_num' => 238, 
+            'topic_num' => $topic->topic_num, 
             'asofdate' => time(), 
             'algorithm' => 'blind_popularity'
         ]);

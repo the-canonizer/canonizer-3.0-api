@@ -83,9 +83,9 @@ class TimelineController extends Controller
             $topicExistInMySql = TopicService::checkTopicInMySql($topicNumber, $asOfTime);
 
             if ((!$mongoTree || !count($mongoTree)) && $topicExistInMySql) {
-                if(Artisan::call('timeline:all '.$topicNumber.' '.$algorithm)){
-                    $mongoTree = TimelineRepository::findTimeline($conditions);
-                }             
+                // Artisan::call returns the exit code (0 on success), so refetch unconditionally.
+                Artisan::call('timeline:all '.$topicNumber.' '.$algorithm);
+                $mongoTree = TimelineRepository::findTimeline($conditions);
             }
        
             $tree = ($mongoTree && count($mongoTree)) ? collect([$mongoTree[0]]) : [];

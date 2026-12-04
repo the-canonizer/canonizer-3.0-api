@@ -931,7 +931,8 @@ class CampService
                     $query->where('t2.go_live_time', '<=', $asofdate);
                 }
             })
-            ->when($namespaceId, fn ($query, $namespaceId) => $query->where('t1.namespace_id', $namespaceId))
+            // namespace_id 0 is a real filter value; only '' / null mean "all namespaces".
+            ->when($namespaceId !== '' && $namespaceId !== null, fn ($query) => $query->where('t1.namespace_id', $namespaceId))
             ->when($search, fn ($query, $search) => $query->where('t1.topic_name', 'like', '%' . $search . '%'))
             
             ->when(($topic_tags), function ($query) use ($topic_tags) {
