@@ -45,12 +45,24 @@ class TreeController extends Controller
             $topicId = $topicNumber . '_' . $campNumber;
             $currentUserNickIds = $request->input('current_user') ? Helpers::getNickNamesByEmail($request->input('current_user')) : [];
 
-            $commandStatement = "php artisan tree:all";
-            $commandSignature = "tree:all";
+            $excludeBots = $request->boolean('exclude_bots');
+            $commandSignature = $excludeBots ? "tree:bot:all" : "tree:all";
+            $commandStatement = "php artisan " . $commandSignature;
             $algorithms = (new AlgorithmService())->getAlgorithmKeyList("tree");
             $commandStatus = (new UtilHelper())->getCommandRuningStatus($commandStatement, $commandSignature);
 
-            if (in_array($algorithm, $algorithms) && !$fetchTopicHistory && !$commandStatus) {
+            if ($excludeBots) {
+                // Bot-free variant: use the pre-computed Mongo fields (tree:bot:all) when
+                // present for this exact date, otherwise compute from MySQL.
+                $mongoTree = (in_array($algorithm, $algorithms) && !$fetchTopicHistory && !$commandStatus && $asOf != "review")
+                    ? TreeRepository::findTree((new TreeService())->getConditions($topicNumber, $algorithm, $asOfDate))
+                    : null;
+                if ($mongoTree && count($mongoTree) && !empty($mongoTree[0]['tree_structure_excl_bots'])) {
+                    $tree = collect([$mongoTree[0]['tree_structure_excl_bots']]);
+                } else {
+                    $tree = array((new TreeService())->getTopicTreeFromMysql($topicNumber, $algorithm, $asOfTime, $updateAll, $request, (int) $fetchTopicHistory, true));
+                }
+            } elseif (in_array($algorithm, $algorithms) && !$fetchTopicHistory && !$commandStatus) {
                 $conditions = (new TreeService())->getConditions($topicNumber, $algorithm, $asOfDate);
                 $isLastJobPending = DB::table('jobs')->where('queue', config('services.canonizer.queue_name'))->where('model_id', $topicNumber)->orWhere('unique_id', $topicId)->first();
                 $latestProcessedJobStatus = DB::table('processed_jobs')->where('topic_num', $topicNumber)->orderBy('id', 'desc')->first();

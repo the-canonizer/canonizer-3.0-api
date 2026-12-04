@@ -13,6 +13,19 @@ class Helpers
         return Carbon::parse($dateTime)->startOfDay()->timestamp;
     }
 
+    /**
+     * Nick name ids whose owner is a bot (person.type = bot). Not memoized: callers
+     * cache per call so queue workers and tests never see a stale list.
+     */
+    public static function getBotNickNameIds(): array
+    {
+        $botUserIds = DB::table('person')->where('type', 'bot')->pluck('id')->all();
+        if (empty($botUserIds)) {
+            return [];
+        }
+        return Nickname::whereIn('user_id', $botUserIds)->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
     public static function getNickNamesByEmail($email)
     {
         try {

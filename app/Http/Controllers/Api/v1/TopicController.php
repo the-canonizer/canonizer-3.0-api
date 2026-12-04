@@ -43,6 +43,7 @@ class TopicController extends Controller
             $sort = ($request->has('sort')) ?  $request->input('sort') : false;
             $page = $request->input('page') ?: "home";
             $topic_tags = $request->input('topic_tags') ?: [];
+            $excludeBots = $request->boolean('exclude_bots');
 
             $commandStatement = "php artisan tree:all";
             $commandSignature = "tree:all";
@@ -50,7 +51,7 @@ class TopicController extends Controller
             $algorithms = (array)AlgorithmService::getAlgorithmKeyList("tree");
             $topicsFoundInMongo = Tree::count();
 
-            if ($asofdateTime >= $today && $topicsFoundInMongo && !$commandStatus && in_array($algorithm, $algorithms)) {
+            if ($asofdateTime >= $today && $topicsFoundInMongo && !$commandStatus && in_array($algorithm, $algorithms) && !$excludeBots) {
                 $topicsResponse = TopicServiceFacade::getTopicsWithScore($namespaceId, $today, $algorithm, $skip, $pageSize, $filter, $nickNameIds, $search, $asof, $archive, $sort, $page, $topic_tags);
                 if (isset($topicsResponse['topics'])) {
                     $topics = $topicsResponse['topics'];
@@ -63,7 +64,7 @@ class TopicController extends Controller
                 if ($page === 'browse') {
                     $totalCount = CampServiceFacade::getAllAgreementTopicCamps($pageSize, $skip, $asof, $asofdateTime, $namespaceId, $nickNameIds, $search, true, $archive, $sort, $topic_tags);
                 }
-                $topics = TopicServiceFacade::sortTopicsBasedOnScore($topics, $algorithm, $asofdateTime, $page);
+                $topics = TopicServiceFacade::sortTopicsBasedOnScore($topics, $algorithm, $asofdateTime, $page, $excludeBots);
                 if (isset($filter) && $filter != '' && $filter != null) {
                     $topics = TopicServiceFacade::filterTopicCollection($topics, $filter);
                 }

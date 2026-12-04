@@ -25,6 +25,45 @@ class CampService
     public $traversetempArray = [];
     public $sessionTempArray = [];
 
+    /** When true, a bot (person.type = bot) supporter's own point counts as 0. */
+    private bool $excludeBots = false;
+
+    /** Bot nick ids, loaded once per excluded call (not static: stays fresh in workers). */
+    private ?array $botNickIds = null;
+
+    /**
+     * Run $work with bot exclusion on (inherits an outer excluded call) and restore the
+     * previous state afterwards, so the flag never leaks into later calls on this instance.
+     */
+    private function withBotExclusion(bool $excludeBots, callable $work)
+    {
+        $previous = $this->excludeBots;
+        $this->excludeBots = $previous || $excludeBots;
+        if ($this->excludeBots && !$previous) {
+            $this->botNickIds = \App\Helpers\Helpers::getBotNickNameIds();
+        }
+        try {
+            return $work();
+        } finally {
+            $this->excludeBots = $previous;
+        }
+    }
+
+    /** Zero a bot's own support point when exclusion is on; rows are kept for the delegate walk. */
+    public function adjustSupportPointForBots($nickNameId, $supportPoint)
+    {
+        if ($this->excludeBots && in_array((int) $nickNameId, $this->botNickIds ?? [], true)) {
+            return 0;
+        }
+        return $supportPoint;
+    }
+
+    /** Session cache key for the score tree; the bot-free variant gets its own key. */
+    private function scoreTreeKey($topicNumber, $algorithm): string
+    {
+        return "score_tree_{$topicNumber}_{$algorithm}" . ($this->excludeBots ? '_excl_bots' : '');
+    }
+
     public function getLiveCamp(int $topicNumber, int $campNumber, array $filter = array(), ?int $asOfTime = null, string $asOf = 'default')
     {
         $asOfTime = $asOfTime ?? time();
@@ -140,7 +179,7 @@ class CampService
     {
         $asOfTime = $asOfTime ?? time();
         $algo = $algorithm;
-        $key = "score_tree_{$topicNumber}_{$algo}";
+        $key = $this->scoreTreeKey($topicNumber, $algo);
         
         if (!Arr::exists($this->sessionTempArray, $key)) {
             $score_tree = $this->getCampAndNickNameWiseSupportTree($algo, $topicNumber, $asOfTime);
@@ -171,7 +210,12 @@ class CampService
         return $total_score;
     }
 
-    public function prepareCampTree(string $algorithm, int $topicNumber, ?int $asOfTime = null, int $startCamp = 1, string $rootUrl = '', ?int $nickNameId = null, string $asOf = 'default', int $fetchTopicHistory = 0)
+    public function prepareCampTree(string $algorithm, int $topicNumber, ?int $asOfTime = null, int $startCamp = 1, string $rootUrl = '', ?int $nickNameId = null, string $asOf = 'default', int $fetchTopicHistory = 0, bool $excludeBots = false)
+    {
+        return $this->withBotExclusion($excludeBots, fn () => $this->buildCampTree($algorithm, $topicNumber, $asOfTime, $startCamp, $rootUrl, $nickNameId, $asOf, $fetchTopicHistory));
+    }
+
+    private function buildCampTree(string $algorithm, int $topicNumber, ?int $asOfTime, int $startCamp, string $rootUrl, ?int $nickNameId, string $asOf, int $fetchTopicHistory)
     {
         try {
             $this->traversetempArray = [];
@@ -324,6 +368,7 @@ class CampService
                 $algorithmService = new AlgorithmService();
                 foreach ($support_camp as $support) {
                     $supportPoint = $algorithmService->{$algorithm}($support->nick_name_id, $support->topic_num, $support->camp_num, $asOfTime);
+                    $supportPoint = $this->adjustSupportPointForBots($support->nick_name_id, $supportPoint);
                     $support_total = $multiSupport ? round($supportPoint / (2 ** ($support->support_order)), 3) : $supportPoint;
                     $full_support_total = $supportPoint;
 
@@ -397,6 +442,7 @@ class CampService
             foreach ($nick_name_wise_support as $nickNameId => $support_camp) {
                 foreach ($support_camp as $support) {
                     $supportPoint = $algorithmService->{$algorithm}($support->nick_name_id, $support->topic_num, $support->camp_num, $asOfTime);
+                    $supportPoint = $this->adjustSupportPointForBots($support->nick_name_id, $supportPoint);
                     $support_total = $multiSupport ? round($supportPoint / (2 ** ($support->support_order)), 3) : $supportPoint;
                     $full_support_total = $supportPoint;
                     $nick_name_support_tree[$support->nick_name_id][$support->support_order][$support->camp_num]['score'] = $support_total;
@@ -564,11 +610,11 @@ class CampService
             # start with one person one vote canonize.
             if ($topicNum == 81 || $topicNum == 124) {  // mind expert special case
                 $algo = 'blind_popularity';
-                if (!Arr::exists($this->sessionTempArray, "score_tree_{$topicNumber}_{$algo}")) {
+                if (!Arr::exists($this->sessionTempArray, $this->scoreTreeKey($topicNumber, $algo))) {
                     $expertCampReducedTree = $this->getCampAndNickNameWiseSupportTree($algo, $topicNumber, $asOfTime);
-                    $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"] = $expertCampReducedTree;
+                    $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)] = $expertCampReducedTree;
                 } else {
-                    $expertCampReducedTree = $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"];
+                    $expertCampReducedTree = $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)];
                 }
 
                 $total_score = 0;
@@ -635,19 +681,19 @@ class CampService
             $score_multiplier = $this->getMindExpertScoreMultiplier($expertCamp, $topicNumber, $nickNameId, $asOfTime);
             if ($topicNum == 124) {
                 $algo = 'computer_science_experts';
-                if (!Arr::exists($this->sessionTempArray, "score_tree_{$topicNumber}_{$algo}")) {
+                if (!Arr::exists($this->sessionTempArray, $this->scoreTreeKey($topicNumber, $algo))) {
                     $expertCampReducedTree = $this->getCampAndNickNameWiseSupportTree($algo, $topicNumber, $asOfTime);
-                    $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"] = $expertCampReducedTree;
+                    $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)] = $expertCampReducedTree;
                 } else {
-                    $expertCampReducedTree = $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"];
+                    $expertCampReducedTree = $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)];
                 }
             } else {
                 $algo = 'mind_experts';
-                if (!Arr::exists($this->sessionTempArray, "score_tree_{$topicNumber}_{$algo}")) {
+                if (!Arr::exists($this->sessionTempArray, $this->scoreTreeKey($topicNumber, $algo))) {
                     $expertCampReducedTree = $this->getCampAndNickNameWiseSupportTree($algo, $topicNumber, $asOfTime);
-                    $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"] = $expertCampReducedTree;
+                    $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)] = $expertCampReducedTree;
                 } else {
-                    $expertCampReducedTree = $this->sessionTempArray["score_tree_{$topicNumber}_{$algo}"];
+                    $expertCampReducedTree = $this->sessionTempArray[$this->scoreTreeKey($topicNumber, $algo)];
                 }
             }
 
@@ -780,13 +826,18 @@ class CampService
         }
     }
 
-    public function getSupportTree(string $algorithm, int $topicNum, int $campNum, ?int $asOfTime = null, string $asOf = 'default'){
+    public function getSupportTree(string $algorithm, int $topicNum, int $campNum, ?int $asOfTime = null, string $asOf = 'default', bool $excludeBots = false)
+    {
+        return $this->withBotExclusion($excludeBots, fn () => $this->buildSupportTree($algorithm, $topicNum, $campNum, $asOfTime, $asOf));
+    }
+
+    private function buildSupportTree(string $algorithm, int $topicNum, int $campNum, ?int $asOfTime, string $asOf){
         try{
-            if(!Arr::exists($this->sessionTempArray, "score_tree_{$topicNum}_{$algorithm}")) {
+            if(!Arr::exists($this->sessionTempArray, $this->scoreTreeKey($topicNum, $algorithm))) {
                 $score_tree = $this->getCampAndNickNameWiseSupportTree($algorithm, $topicNum, $asOfTime);
-                $this->sessionTempArray["score_tree_{$topicNum}_{$algorithm}"] = $score_tree;        
+                $this->sessionTempArray[$this->scoreTreeKey($topicNum, $algorithm)] = $score_tree;        
             } else {
-                $score_tree = $this->sessionTempArray["score_tree_{$topicNum}_{$algorithm}"];
+                $score_tree = $this->sessionTempArray[$this->scoreTreeKey($topicNum, $algorithm)];
             }
         
             $supports = Support::where('topic_num', '=', $topicNum)

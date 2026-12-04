@@ -10,14 +10,23 @@ use App\Services\Api\v1\AlgorithmService;
 use Illuminate\Support\Facades\Log;
 use App\Services\ChangeLiveService;
 use App\Models\Topic;
+use App\Models\Tree;
 use App\Models\Camp;
 use App\Models\Statement;
 use Exception;
 
 class TreeService
 {
-    public function prepareMongoArr($tree, $topic = null, $reviewTopic = null, $asOfDate = null, $algorithm = null, $topicCreatedByNickId = null)
+    public function prepareMongoArr($tree, $topic = null, $reviewTopic = null, $asOfDate = null, $algorithm = null, $topicCreatedByNickId = null, bool $excludeBots = false)
     {
+        if ($excludeBots) {
+            // Bot-free variant: only these fields, merged into the existing document.
+            return [
+                "tree_structure_excl_bots" => $tree,
+                "topic_score_excl_bots" => isset($tree[1]['score']) && !is_string($tree[1]['score']) ? $tree[1]['score'] : 0,
+                "topic_full_score_excl_bots" => isset($tree[1]['full_score']) && !is_string($tree[1]['full_score']) ? $tree[1]['full_score'] : 0,
+            ];
+        }
         $namespaceId = isset($topic->namespace_id) ? $topic->namespace_id : '';
         $reviewNamespaceId = isset($reviewTopic->namespace_id) ? $reviewTopic->namespace_id : '';
         $topicScore = isset($tree[1]['score']) && !is_string($tree[1]['score']) ? $tree[1]['score'] : 0;
@@ -108,7 +117,7 @@ class TreeService
         return $tree;
     }
 
-    public function upsertTree($topicNumber, $algorithm, $asOfTime, $updateAll = 0, $request = [])
+    public function upsertTree($topicNumber, $algorithm, $asOfTime, $updateAll = 0, $request = [], bool $excludeBots = false)
     {
         $algorithms = (new AlgorithmService())->getCacheAlgorithms($updateAll, $algorithm,"tree");
         $rootUrl =  $this->getRootUrl($request);
@@ -119,12 +128,12 @@ class TreeService
         foreach ($algorithms as $algo) {
             Log::info('Processing algorithm: ' . $algo);
             try {
-                $tree = CampService::prepareCampTree($algo, $topicNumber, $asOfTime, $startCamp, $rootUrl, null, $asOf);
+                $tree = CampService::prepareCampTree($algo, $topicNumber, $asOfTime, $startCamp, $rootUrl, null, $asOf, 0, $excludeBots);
                 Log::info('Tree prepared for algorithm: ' . $algo);
                 $topic = (new TopicService())->getLiveTopic($topicNumber, $asOfTime, ['nofilter' => false]);
                 $topicInReview = (new TopicService())->getReviewTopic($topicNumber);
                 $asOfDate = (new DateTimeHelper())->getAsOfDate($asOfTime);
-                $mongoArr = $this->prepareMongoArr($tree, $topic, $topicInReview, $asOfDate, $algo, $topicCreatedByNickId);
+                $mongoArr = $this->prepareMongoArr($tree, $topic, $topicInReview, $asOfDate, $algo, $topicCreatedByNickId, $excludeBots);
                 $conditions = $this->getConditions($topicNumber, $algo, $asOfDate);
                 Log::info('Conditions and MongoArr prepared for algorithm: ' . $algo);
 
@@ -133,6 +142,14 @@ class TreeService
                 return ["data" => [], "code" => 401, "success" => false, "error" => $th->getMessage()];
             }
 
+            if ($excludeBots && !Tree::where($conditions)->exists()) {
+                // Never create a document that has only the bot-free fields: default
+                // readers expect tree_structure. Return the computed tree unsaved.
+                if ($algorithm == $algo) {
+                    $rtnTree = array_merge($conditions, $mongoArr);
+                }
+                continue;
+            }
             Log::info('Calling TreeRepository::upsertTree for algorithm: ' . $algo);
             $tree = TreeRepository::upsertTree($mongoArr, $conditions);
             if ($algorithm == $algo) {
@@ -143,13 +160,13 @@ class TreeService
         return $rtnTree;
     }
 
-    public function getTopicTreeFromMysql($topicNumber, $algorithm, $asOfTime, $updateAll = 0, $request = [], $fetchTopicHistory = 0){
+    public function getTopicTreeFromMysql($topicNumber, $algorithm, $asOfTime, $updateAll = 0, $request = [], $fetchTopicHistory = 0, bool $excludeBots = false){
 
         $rootUrl =  $this->getRootUrl($request);
         $asOf = $request->asOf ?? 'default';
         $startCamp = 1;
         try {
-           $tree = CampService::prepareCampTree($algorithm, $topicNumber, $asOfTime, $startCamp, $rootUrl, $nickNameId = null, $asOf, $fetchTopicHistory);
+           $tree = CampService::prepareCampTree($algorithm, $topicNumber, $asOfTime, $startCamp, $rootUrl, $nickNameId = null, $asOf, (int) $fetchTopicHistory, $excludeBots);
         }
         catch (\Exception $th) {
             return ["data" => [], "code" => 401, "success" => false, "error" => $th->getMessage()];
