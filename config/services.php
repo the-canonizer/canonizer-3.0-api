@@ -26,4 +26,9 @@ return [
         'client_secret' => env ('LINKEDIN_CLIENT_SECRET'),
         'redirect' => env ('LINKEDIN_REDIRECT')
     ],
+    // Ethereum JSON-RPC endpoint used by the "ether" canonizer algorithm (URL + key are concatenated).
+    'ether' => [
+        'url' => env('ETHER_URL'),
+        'key' => env('ETHER_KEY'),
+    ],
 ];

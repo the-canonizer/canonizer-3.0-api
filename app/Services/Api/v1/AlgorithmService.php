@@ -4,7 +4,8 @@ namespace App\Services\Api\v1;
 
 use App\Models\EtherAddresses;
 use App\Models\Nickname;
-use App\Models\SharesAlgorithm;
+use App\Models\ShareAlgorithm;
+use Illuminate\Support\Facades\Http;
 use App\Facades\Util;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ class AlgorithmService
             '(topic_num = 55 and camp_num = 15) or ' .
             '(topic_num = 55 and camp_num = 17)';
 
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function christian($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
@@ -67,13 +68,13 @@ class AlgorithmService
             '(topic_num = 54 and camp_num = 10) or ' .
             '(topic_num = 54 and camp_num = 11) or ' .
             '(topic_num = 54 and camp_num = 18)';
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function secular($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
     {
         $condition = '(topic_num = 54 and camp_num = 3)';
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function mormon($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
@@ -83,13 +84,13 @@ class AlgorithmService
             '(topic_num = 54 and camp_num = 9) or ' .
             '(topic_num = 54 and camp_num = 10) or ' .
             '(topic_num = 54 and camp_num = 11)';
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function uu($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
     {
         $condition = '(topic_num = 54 and camp_num = 15)';
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function atheist($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
@@ -98,7 +99,7 @@ class AlgorithmService
             '(topic_num = 2 and camp_num = 2) or ' .
             '(topic_num = 2 and camp_num = 4) or ' .
             '(topic_num = 2 and camp_num = 5)';
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function transhumanist($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
@@ -116,30 +117,30 @@ class AlgorithmService
             '(topic_num = 48 and camp_num = 3) or ' .
             '(topic_num = 49 and camp_num = 2) ';
 
-        return CampService::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
+        return CampServiceFacade::campCount($nickNameId, $condition, false, $topicNumber, $campNumber, $asOfTime);
     }
 
     public function united_utah($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
     {
         $condition = '(topic_num = 231 and camp_num = 2)';
-        return CampService::campCount($nickNameId, $condition, true, 231, 2, $asOfTime,$topicNumber);
+        return CampServiceFacade::campCount($nickNameId, $condition, true, 231, 2, $asOfTime,$topicNumber);
     }
 
     public function republican($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
     {
         $condition = '(topic_num = 231 and camp_num = 3)';
-        return CampService::campCount($nickNameId, $condition, true, 231, 3, $asOfTime,$topicNumber);
+        return CampServiceFacade::campCount($nickNameId, $condition, true, 231, 3, $asOfTime,$topicNumber);
     }
 
     public function forward_party($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null){
         $condition = '(topic_num = 231 and camp_num = 6)';
-        return CampService::campCount($nickNameId, $condition, true, 231, 3, $asOfTime,$topicNumber);
+        return CampServiceFacade::campCount($nickNameId, $condition, true, 231, 3, $asOfTime,$topicNumber);
     }
 
     public function democrat($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
     {
         $condition = '(topic_num = 231 and camp_num = 4)';
-        return CampService::campCount($nickNameId, $condition, true, 231, 4, $asOfTime,$topicNumber);
+        return CampServiceFacade::campCount($nickNameId, $condition, true, 231, 4, $asOfTime,$topicNumber);
     }
 
     public function ether($nickNameId = null, $topicNumber = 0, $campNumber = 0, $asOfTime = null)
@@ -154,29 +155,31 @@ class AlgorithmService
         $ethers = EtherAddresses::where('user_id', '=', $userId)->get();
         $totalEthers = 0;
 
-        $method = "POST";
-        $url = env('ETHER_URL');
-        $apiKey = env('ETHER_KEY');
-        $etherUrl = $url . $apiKey;
-        $headers = array(
-            "Accept-Encoding: gzip, deflate",
-            "Cache-Control: no-cache",
-            "Connection: keep-alive",
-            "Content-Type: application/json",
-            "Host: mainnet.infura.io",
-        );
+        $etherUrl = config('services.ether.url') . config('services.ether.key');
 
         foreach ($ethers as $ether) {
-            $body = "{\"jsonrpc\":\"2.0\",\"method\":\"eth_getBalance\",\"params\": [\"$ether->address\", \"latest\"],\"id\":1}";
-            $curlResponse = \App\Library\Util::curlExecute($method, $etherUrl, $headers, $body);
+            $body = json_encode([
+                'jsonrpc' => '2.0',
+                'method' => 'eth_getBalance',
+                'params' => [$ether->address, 'latest'],
+                'id' => 1,
+            ]);
 
-            if (!isset($curlResponse) || empty($curlResponse)) {
+            try {
+                $response = Http::timeout(30)
+                    ->withHeaders(['Cache-Control' => 'no-cache'])
+                    ->withBody($body, 'application/json')
+                    ->post($etherUrl);
+            } catch (\Throwable $e) {
                 return 0;
             }
 
-            $curlResultObj = json_decode($curlResponse);
-            $balance = $curlResultObj->result;
-            $totalEthers += (hexdec($balance) / 1000000000000000000);
+            if ($response->failed() || $response->body() === '') {
+                return 0;
+            }
+
+            $balance = $response->json('result');
+            $totalEthers += (hexdec((string) $balance) / 1000000000000000000);
         }
 
         return $totalEthers;
@@ -208,7 +211,7 @@ class AlgorithmService
             $year = date('Y', $asOfTime);
             $month = date('m', $asOfTime);
 
-            $shares = SharesAlgorithm::whereYear('as_of_date', '=', $year)
+            $shares = ShareAlgorithm::whereYear('as_of_date', '=', $year)
                 ->whereMonth('as_of_date', '<=', $month)
                 ->where('nick_name_id', $nickNameId)
                 ->orderBy('as_of_date', 'ASC')
@@ -223,13 +226,13 @@ class AlgorithmService
                     $sumOfSqrtShares = number_format(sqrt($s->share_value), 2);
                 }
             }else{
-                $latestRecord = SharesAlgorithm::where('nick_name_id',$nickNameId)->orderBy('as_of_date','desc')->first();
+                $latestRecord = ShareAlgorithm::where('nick_name_id',$nickNameId)->orderBy('as_of_date','desc')->first();
                 if(isset($latestRecord) && isset($latestRecord->as_of_date)){
                     $as_of_time = strtotime($latestRecord->as_of_date);
                     $year = date('Y', $as_of_time);
                     $month = date('m', $as_of_time);
 
-                    $shares = SharesAlgorithm::whereYear('as_of_date', '=', $year)
+                    $shares = ShareAlgorithm::whereYear('as_of_date', '=', $year)
                         ->whereMonth('as_of_date', '<=', $month)
                         ->where('nick_name_id', $nickNameId)
                         ->orderBy('as_of_date', 'ASC')
@@ -276,7 +279,7 @@ class AlgorithmService
 
     public static function utah_forward_party($nickNameId,$topicNumber = 0, $campNumber = 0, $asOfTime = null){
         $condition = '(topic_num = 231 and camp_num = 7)';
-        return CampService::campCount($nickNameId,$condition,true,231,7,$asOfTime,$topicNumber);
+        return CampServiceFacade::campCount($nickNameId,$condition,true,231,7,$asOfTime,$topicNumber);
     }
 
     public function getCacheAlgorithms($updateAll, $algorithm,$default="tree")

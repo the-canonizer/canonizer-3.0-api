@@ -63,7 +63,7 @@ class TimelineController extends Controller
                 }
             }
 
-            $timeline = (new TimelineService())->upsertTimeline($topicNumber, '', $asOfTime, $updateAll, $request, $message, $type, $id, $old_parent_id, $new_parent_id, "", "", null, "", 0, $url);
+            $timeline = app(TimelineService::class)->upsertTimeline($topicNumber, '', $asOfTime, $message, $type, $id, $old_parent_id, $new_parent_id, '', '', '', $updateAll, $request, '', 0, $url);
 
             return new TimelineResource(array($timeline));
         } catch (Throwable $e) {
