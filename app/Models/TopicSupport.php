@@ -168,7 +168,7 @@ class TopicSupport extends Model {
       if(is_array($traversedTreeArray)) {
 
        uasort($traversedTreeArray, function($a, $b) {
-            return ($a['score'] ?? 0) < ($b['score'] ?? 0);
+            return ($b['score'] ?? 0) <=> ($a['score'] ?? 0);
        });
 	  }
 
@@ -185,7 +185,9 @@ class TopicSupport extends Model {
  
             $traversedTreeArray[$key]['full_score']=self::reducedSum($array,true);
  
-            $traversedTreeArray[$key]['children']=self::sumTranversedArraySupportCountP($array['children']);
+            if (array_key_exists('children', $array)) {
+                $traversedTreeArray[$key]['children']=self::sumTranversedArraySupportCountP($array['children'] ?? []);
+            }
          }
  
         }
@@ -193,7 +195,7 @@ class TopicSupport extends Model {
        if(is_array($traversedTreeArray)) {
  
         uasort($traversedTreeArray, function($a, $b) {
-             return ($a['score'] ?? 0) < ($b['score'] ?? 0);
+             return ($b['score'] ?? 0) <=> ($a['score'] ?? 0);
         });
        }
  

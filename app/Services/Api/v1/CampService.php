@@ -51,20 +51,86 @@ class CampService
             ->first();
     }
 
+    /**
+     * Camps of a topic (excluding Agreement) as they were at $asOfTime, or the
+     * review set (latest non-objected, grace-period-free versions) for asof=review.
+     * Ported from canonizer-service UI-UX-Overhaul CampService (tree and timeline).
+     */
+    private function loadTopicChildren(int $topicNumber, int $asOfTime, string $asOf)
+    {
+        $query = Camp::where('topic_num', '=', $topicNumber)
+            ->where('camp_name', '!=', 'Agreement')
+            ->whereNull('objector_nick_id');
+
+        if ($asOf == 'review') {
+            $query->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num = ? and objector_nick_id is null and grace_period = 0 group by camp_num)', [$topicNumber]);
+        } else {
+            $query->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num = ? and objector_nick_id is null and go_live_time <= ? group by camp_num)', [$topicNumber, $asOfTime])
+                ->where('go_live_time', '<=', $asOfTime);
+        }
+
+        return $query->groupBy('camp_num')->orderBy('submit_time', 'desc')->get();
+    }
+
+    private function loadTopicSupportSnapshot(int $topicNumber, int $asOfTime): void
+    {
+        if (!Arr::exists($this->sessionTempArray, "topic-support-nickname-{$topicNumber}")) {
+            $this->sessionTempArray["topic-support-nickname-{$topicNumber}"] = Support::where('topic_num', '=', $topicNumber)
+                ->where('delegate_nick_name_id', 0)
+                ->whereRaw('(start <= ?) and ((end = 0) or (end > ?))', [$asOfTime, $asOfTime])
+                ->orderBy('start', 'DESC')
+                ->groupBy('nick_name_id')
+                ->select(['nick_name_id', 'delegate_nick_name_id', 'support_order', 'topic_num', 'camp_num'])
+                ->get();
+        }
+
+        if (!Arr::exists($this->sessionTempArray, "topic-support-{$topicNumber}")) {
+            $this->sessionTempArray["topic-support-{$topicNumber}"] = Support::where('topic_num', '=', $topicNumber)
+                ->whereRaw('(start <= ?) and ((end = 0) or (end > ?))', [$asOfTime, $asOfTime])
+                ->orderBy('start', 'DESC')
+                ->select(['support_order', 'camp_num', 'nick_name_id', 'delegate_nick_name_id', 'topic_num'])
+                ->get();
+        }
+    }
+
+    /**
+     * Add delegate scores into each support node, recursing on 'delegates'.
+     * Ported from canonizer-service sumTranversedArraySupportCount.
+     */
+    private static function sumSupportTreeScores(array $nodes): array
+    {
+        foreach ($nodes as $key => $node) {
+            $nodes[$key]['score'] = TopicSupport::reducedSum($node);
+            $nodes[$key]['full_score'] = TopicSupport::reducedSum($node, true);
+            $nodes[$key]['delegates'] = self::sumSupportTreeScores($node['delegates'] ?? []);
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * List of support nodes ordered by score, highest first.
+     * Ported from canonizer-service sortTraversedSupportCountTreeArray.
+     */
+    private static function sortSupportNodesByScore(array $nodes): array
+    {
+        $nodes = array_values($nodes);
+        usort($nodes, fn ($a, $b) => ($b['score'] ?? 0) <=> ($a['score'] ?? 0));
+
+        return $nodes;
+    }
+
     public function campChildrens(int $topicNumber, int $parentCamp)
     {
         try {
-            $childs = DB::table('camp')
-                ->where('topic_num', $topicNumber)
-                ->where('parent_camp_num', $parentCamp)
-                ->where('camp_name', '!=', 'Agreement')
-                ->where('objector_nick_id', '=', null)
-                ->where('grace_period', '=', 0)
-                ->where('go_live_time', '<=', time())
-                ->groupBy('camp_num')
-                ->get();
+            $key = "topic-child-{$topicNumber}";
+            if (!Arr::exists($this->sessionTempArray, $key)) {
+                $this->sessionTempArray[$key] = $this->loadTopicChildren($topicNumber, time(), 'default');
+            }
 
-            return $childs;
+            return $this->sessionTempArray[$key]
+                ->filter(fn ($camp) => $camp->parent_camp_num == $parentCamp)
+                ->values();
         } catch (\Exception $th) {
             abort(401, "Get Camp Childrens Exception: " . $th->getMessage());
         }
@@ -110,45 +176,9 @@ class CampService
         try {
             $this->traversetempArray = [];
 
-            if (!Arr::exists($this->sessionTempArray, "topic-support-nickname-{$topicNumber}")) {
-                $nickNameSupport = Support::where('topic_num', '=', $topicNumber)
-                    ->where('delegate_nick_name_id', 0)
-                    ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
-                    ->orderBy('start', 'DESC')
-                    ->groupBy('nick_name_id')
-                    ->select(['nick_name_id', 'delegate_nick_name_id', 'support_order', 'topic_num', 'camp_num'])
-                    ->get();
-                $this->sessionTempArray["topic-support-nickname-{$topicNumber}"] = $nickNameSupport;
-            }
+            $this->loadTopicSupportSnapshot($topicNumber, $asOfTime ?? time());
 
-            if (!Arr::exists($this->sessionTempArray, "topic-support-{$topicNumber}")) {
-                $topicSupport = Support::where('topic_num', '=', $topicNumber)
-                    ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
-                    ->orderBy('start', 'DESC')
-                    ->select(['support_order', 'camp_num', 'nick_name_id', 'delegate_nick_name_id', 'topic_num'])
-                    ->get();
-                $this->sessionTempArray["topic-support-{$topicNumber}"] = $topicSupport;
-            }
-
-            if($asOf == 'review') {
-                $topicChild = Camp::where('topic_num', '=', $topicNumber)
-                                ->where('camp_name', '!=', 'Agreement')
-                                ->where('objector_nick_id', '=', null)
-                                ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicNumber . ' and objector_nick_id is null and grace_period = 0 group by camp_num)')
-                                ->groupBy('camp_num')
-                                ->orderBy('submit_time', 'desc')
-                                ->get();
-            } else {
-                $topicChild = Camp::where('topic_num', '=', $topicNumber)
-                                ->where('camp_name', '!=', 'Agreement')
-                                ->where('objector_nick_id', '=', null)
-                                ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicNumber . ' and objector_nick_id is null and go_live_time <= ' . $asOfTime . ' group by camp_num)')
-                                ->where('go_live_time', '<=', $asOfTime)
-                                ->groupBy('camp_num')
-                                ->orderBy('submit_time', 'desc')
-                                ->get();
-            }
-            $this->sessionTempArray["topic-child-{$topicNumber}"] = $topicChild;
+            $this->sessionTempArray["topic-child-{$topicNumber}"] = $this->loadTopicChildren($topicNumber, $asOfTime ?? time(), $asOf);
 
             $topic = (new TopicService())->getLiveTopic($topicNumber, $asOfTime, ['nofilter' => false], $asOf, $fetchTopicHistory);
             $reviewTopic = (new TopicService())->getReviewTopic($topicNumber);
@@ -223,7 +253,7 @@ class CampService
                 $array[$child->camp_num]['level'] = $level;
                 $array[$child->camp_num]['camp_id'] = $child->camp_num;
                 $array[$child->camp_num]['camp_name'] = $child->camp_name;
-                $array[$child->camp_num]['title'] = $child->camp_name;
+                $array[$child->camp_num]['title'] = $oneCamp->camp_name ?? $child->camp_name;
                 $array[$child->camp_num]['review_title'] = $reviewCampName;
 
                 $queryString = (app('request')->getQueryString()) ? '?' . app('request')->getQueryString() : "";
@@ -421,6 +451,8 @@ class CampService
         try {
             $this->traversetempArray = [];
             $this->sessionTempArray = [];
+            $this->loadTopicSupportSnapshot($topicNumber, $asOfTime);
+            $this->sessionTempArray["topic-child-{$topicNumber}"] = $this->loadTopicChildren($topicNumber, $asOfTime, $asOf);
 
             $topic = (new TopicService())->getLiveTopic($topicNumber, $asOfTime, ['nofilter' => true], $asOf, $fetchTopicHistory);
             $topicName = (isset($topic) && isset($topic->topic_name)) ? $topic->topic_name : '';
@@ -457,11 +489,12 @@ class CampService
             $array = [];
             $level++;
             foreach ($childs as $child) {
+                $oneCamp = $this->getLiveCamp($child->topic_num, $child->camp_num, ['nofilter' => true], $asOfTime, $asOf);
                 $array[$child->camp_num]['topic_id'] = $topicNumber;
                 $array[$child->camp_num]['level'] = $level;
                 $array[$child->camp_num]['camp_id'] = $child->camp_num;
                 $array[$child->camp_num]['camp_name'] = $child->camp_name;
-                $array[$child->camp_num]['title'] = $child->camp_name;
+                $array[$child->camp_num]['title'] = $oneCamp->camp_name ?? $child->camp_name;
                 $array[$child->camp_num]['score'] = $this->getCamptSupportCount($algorithm, $child->topic_num, $child->camp_num, $asOfTime);
                 $array[$child->camp_num]['full_score'] = $this->getCamptSupportCount($algorithm, $child->topic_num, $child->camp_num, $asOfTime, null, true);
                 $array[$child->camp_num]['submitter_nick_id'] = $child->submitter_nick_id ?? '';
@@ -812,8 +845,7 @@ class CampService
                     $array[$support->nick_name_id]['delegates'] = $this->traverseChildTree($algorithm, $topicNum, $campNum, $support->nick_name_id, $supportOrder, $multiSupport, $delegateTree, $asOfTime, $namespaceId);
                 }
             }
-            $array = TopicSupport::sumTranversedArraySupportCountP($array);
-            return array_values($array); // Return as indexed array for JSON
+            return self::sortSupportNodesByScore(self::sumSupportTreeScores($array));
         }catch(\Exception $th){
             return [];
         }
@@ -846,7 +878,7 @@ class CampService
                     $array[$support->nick_name_id]['delegates'] = $this->traverseChildTree($algorithm, $topicNum, $campNum, $support->nick_name_id, $parentSupportOrder, $multiSupport,$delegateArr, $asOfTime, $namespaceId);
                 }  
             }
-            return array_values($array);
+            return self::sortSupportNodesByScore($array);
     }
 
     public function getTopicCampSubscriptions(int $topicNumber, int $campNumber) {
