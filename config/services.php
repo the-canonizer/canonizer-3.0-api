@@ -31,4 +31,10 @@ return [
         'url' => env('ETHER_URL'),
         'key' => env('ETHER_KEY'),
     ],
+    // Shared secret for service-to-service calls: X-Api-Token on the v1 store routes and
+    // "Authorization: Bearer: <token>" on canonizer/api/commit/change and agree-to-change.
+    // Empty disables the token option.
+    'canonizer' => [
+        'api_token' => env('API_TOKEN'),
+    ],
 ];

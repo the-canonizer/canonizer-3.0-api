@@ -8,7 +8,7 @@ use App\Helpers\DateTimeHelper;
 use App\Services\Api\v1\TopicService;
 use App\Services\Api\v1\AlgorithmService;
 use Illuminate\Support\Facades\Log;
-use App\Helpers\UtilHelper;
+use App\Services\ChangeLiveService;
 use App\Models\Topic;
 use App\Models\Camp;
 use App\Models\Statement;
@@ -166,49 +166,34 @@ class TreeService
 
     private function agreeToChange($changeId, $topic_num, $camp_num, $event_type, $pre_LiveId, $change_for = "")
     {
-        $requestBody = [
+        $result = app(ChangeLiveService::class)->agreeForLive([
             'record_id' => $changeId,
             'topic_num' => $topic_num,
             'camp_num'  => $camp_num,
             'change_for'=> $change_for,
             'event_type'=> $event_type,
             'pre_LiveId'=> $pre_LiveId,
-            "called_from_service" => true
-        ];
-
-        $endpoint = env('API_APP_URL') . "/" . env('API_AGREE_CHANGE_FOR_LIVE');
-        $headers = ['Content-Type:multipart/form-data', 'Authorization:Bearer: ' . env('API_TOKEN')];
-
-        $response = (new UtilHelper())->curlExecute('POST', $endpoint, $headers, $requestBody);
-        if (isset($response)) {
-            $checkRes = json_decode($response, true);
-            if (array_key_exists("status_code", $checkRes) && $checkRes["status_code"] == 401) {
-                throw new Exception('Authentication Issue!', 401);
-            }
-        }
+        ]);
+        $this->throwIfUnauthorized($result);
         return true;
     }
 
     private function commitTheChange($id, $type, $oldParentCampNum = null, $parentCampNum = null)
     {
-        $requestBody = [
+        $result = app(ChangeLiveService::class)->commit([
             "id" => $id,
             "type" => $type,
-            "called_from_service" => true,
             "old_parent_camp_num" => $oldParentCampNum,
-            "parent_camp_num" => $parentCampNum
-        ];
-
-        $endpoint = env('API_APP_URL') . "/" . env('API_COMMIT_CHANGE');
-        $headers = ['Content-Type:multipart/form-data', 'Authorization:Bearer: ' . env('API_TOKEN')];
-
-        $response = (new UtilHelper())->curlExecute('POST', $endpoint, $headers, $requestBody);
-        if (isset($response)) {
-            $checkRes = json_decode($response, true);
-            if (array_key_exists("status_code", $checkRes) && $checkRes["status_code"] == 401) {
-                throw new Exception('Authentication Issue!', 401);
-            }
-        }
+            "parent_camp_num" => $parentCampNum,
+        ]);
+        $this->throwIfUnauthorized($result);
         return true;
+    }
+
+    private function throwIfUnauthorized(array $result): void
+    {
+        if (($result['status_code'] ?? null) == 401) {
+            throw new Exception('Authentication Issue!', 401);
+        }
     }
 }

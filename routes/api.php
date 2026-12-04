@@ -233,8 +233,8 @@ Route::group(['prefix' => 'v3'], function () {
 Route::group(['prefix' => 'v1'], function () {
     // Trees
     Route::group(['prefix' => 'tree'], function () {
-        Route::post('/store', [\App\Http\Controllers\Api\v1\TreeController::class, 'store'])->middleware('auth:api');
-        Route::post('/remove-sandbox-tree', [\App\Http\Controllers\Api\v1\TopicController::class, 'removeCacheSpecificTopics'])->middleware('auth:api');
+        Route::post('/store', [\App\Http\Controllers\Api\v1\TreeController::class, 'store'])->middleware('auth.service');
+        Route::post('/remove-sandbox-tree', [\App\Http\Controllers\Api\v1\TopicController::class, 'removeCacheSpecificTopics'])->middleware('auth.service');
         Route::post('/get', [\App\Http\Controllers\Api\v1\TreeController::class, 'find']);
         Route::get('/all', function () {
             \Illuminate\Support\Facades\Artisan::call('tree:all');
@@ -249,7 +249,7 @@ Route::group(['prefix' => 'v1'], function () {
 
     // Timelines
     Route::group(['prefix' => 'timeline'], function () {
-        Route::post('/store', [\App\Http\Controllers\Api\v1\TimelineController::class, 'store'])->middleware('auth:api');
+        Route::post('/store', [\App\Http\Controllers\Api\v1\TimelineController::class, 'store'])->middleware('auth.service');
         Route::post('/get', [\App\Http\Controllers\Api\v1\TimelineController::class, 'find']);
         Route::get('/all', function () {
             \Illuminate\Support\Facades\Artisan::call('timeline:all');

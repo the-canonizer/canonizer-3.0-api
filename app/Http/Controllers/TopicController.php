@@ -515,6 +515,20 @@ class TopicController extends Controller
      */
 
 
+    /**
+     * A called_from_service request is allowed when it was dispatched in-process by
+     * ChangeLiveService, or when it carries "Authorization: Bearer: <token>" matching
+     * services.canonizer.api_token. An empty configured token rejects every external call.
+     */
+    private function serviceCallAllowed(Request $request): bool
+    {
+        if ($request->attributes->get('internal_service_call') === true) {
+            return true;
+        }
+        $token = (string) config('services.canonizer.api_token');
+        return $token !== '' && hash_equals('Bearer: ' . $token, (string) $request->header('Authorization'));
+    }
+
     public function commitAndNotifyChange(Request $request, Validate $validate)
     {
         $validationErrors = $validate->validate($request, $this->rules->getCommitChangeValidationRules(), $this->validationMessages->getCommitChangeValidationMessages());
@@ -524,7 +538,7 @@ class TopicController extends Controller
 
         $iscalledfromService = $request->called_from_service ?? false;
 
-        if ($iscalledfromService && $request->header('Authorization') != 'Bearer: ' . env('API_TOKEN')) {
+        if ($iscalledfromService && !$this->serviceCallAllowed($request)) {
             return $this->resProvider->apiJsonResponse(401, 'Unauthorized', '', '');
         }
 
@@ -1489,7 +1503,7 @@ class TopicController extends Controller
             return (new ErrorResource($validationErrors))->response()->setStatusCode(400);
         }
 
-        if ($iscalledfromService && $request->header('Authorization') != 'Bearer: ' . env('API_TOKEN')) {
+        if ($iscalledfromService && !$this->serviceCallAllowed($request)) {
             return $this->resProvider->apiJsonResponse(401, 'Unauthorized', '', '');
         }
 
