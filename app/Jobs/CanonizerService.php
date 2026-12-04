@@ -4,13 +4,13 @@ namespace App\Jobs;
 
 use App\Facades\Util;
 use App\Models\ProcessedJob;
+use App\Services\Api\v1\TreeService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
-use App\Exceptions\ServiceAuthenticationException;
 
 class CanonizerService implements ShouldQueue, ShouldBeUnique
 {
@@ -44,7 +44,7 @@ class CanonizerService implements ShouldQueue, ShouldBeUnique
     public function handle()
     {
         // Get payload of the job to log
-        $jobPayload = $this->job->getRawBody();
+        $jobPayload = $this->job?->getRawBody();
         $updateAll = 0;
 
         if(!$this->validateRequestData($this->canonizerData)) {
@@ -72,59 +72,41 @@ class CanonizerService implements ShouldQueue, ShouldBeUnique
             'pre_LiveId'        => $this->canonizerData['additional_info']['pre_LiveId'] ?? NULL,
             'camp_num'      => $this->canonizerData['camp_num']
         ];
-        if(!empty($this->canonizerData['endpointCSStore'])) {
-            $endpointCSStoreTree = $this->canonizerData['endpointCSStore'];
+        try {
+            $result = app(TreeService::class)->storeTree($requestBody + ['asOf' => $this->canonizerData['asOf'] ?? 'default']);
+        } catch (\Throwable $e) {
+            $this->recordException($jobPayload, $e);
+            throw $e;
         }
-        else{
-            $endpointCSStoreTree = env('CS_STORE_TREE');
-        }
-        
-        $appURL = env('CS_APP_URL');
-        //$endpointCSStoreTree = env('CS_STORE_TREE');
-        $apiToken = env('API_TOKEN');
-        if(empty($appURL) || empty($endpointCSStoreTree) || empty($apiToken)) {
-            Log::error("App url or endpoints or API Token of store tree is not defined");
-            return;
-        }
-        $endpoint = $appURL."/".$endpointCSStoreTree;
-       
-        //$headers = array('Content-Type:multipart/form-data');
-        $headers = []; // Prepare headers for request
-        $headers[] = 'Content-Type:multipart/form-data';
-        $headers[] = 'X-Api-Token:'.$apiToken.'';
+        $this->recordResult($jobPayload, $result);
+    }
 
-        $response = Util::execute('POST', $endpoint, $headers, $requestBody);
+    /**
+     * Write the processed_jobs row from an in-process service result.
+     * An array with success === false is a failure; anything else is a success.
+     */
+    private function recordResult($jobPayload, $result): void
+    {
+        $failed = is_array($result) && array_key_exists('success', $result) && $result['success'] === false;
+        ProcessedJob::create([
+            'payload'   => $jobPayload,
+            'status'    => $failed ? 'Failed' : 'Success',
+            'code'      => $failed ? (int) ($result['code'] ?? 500) : 200,
+            'response'  => $failed || $result === null ? null : (is_string($result) ? $result : json_encode($result)),
+            'topic_num' => $this->canonizerData['topic_num'],
+        ]);
+    }
 
-        // Check the unauthorized request here...
-        if(isset($response)) {
-            $checkRes = json_decode($response, true);
-            if(array_key_exists("status_code", $checkRes) && $checkRes["status_code"] == 401) {
-                Log::error("Unauthorized action.");
-                throw new ServiceAuthenticationException('Authentication Issue!');
-                return;
-            }
-        }
-       
-        if(isset($response)) {
-            $responseData = json_decode($response, true)['data'];
-            $responseStatus = (bool) json_decode($response, true)['success'] === true ? 'Success' : 'Failed';
-            $responseCode = json_decode($response, true)['code'] ? json_decode($response, true)['code'] : 404;
-
-            if(isset($responseData)) {
-                $responseData = json_encode($responseData[0]);
-            } else {
-                $responseData = null;
-            }
-            ProcessedJob::create([
-                'payload'   => $jobPayload,
-                'status'    => $responseStatus,
-                'code'      => $responseCode,
-                'response'  => $responseData,
-                'topic_num' => $this->canonizerData['topic_num'],
-            ]);
-        } else {
-            Log::error("Empty response, something went wrong");
-        }
+    private function recordException($jobPayload, \Throwable $e): void
+    {
+        Log::error(static::class . ' failed: ' . $e->getMessage());
+        ProcessedJob::create([
+            'payload'   => $jobPayload,
+            'status'    => 'Failed',
+            'code'      => 500,
+            'response'  => null,
+            'topic_num' => $this->canonizerData['topic_num'],
+        ]);
     }
 
     /**

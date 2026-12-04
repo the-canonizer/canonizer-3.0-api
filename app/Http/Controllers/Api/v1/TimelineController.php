@@ -31,37 +31,7 @@ class TimelineController extends Controller
             $new_parent_id = $request->input('new_parent_id');
             $url = $request->input('url');
 
-            $currentTime = time();
-
-            $topics = Topic::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
-            if($topics->count() > 0) {
-                foreach($topics as $topic) {
-                    if($currentTime > ($topic->submit_time + (60*60))) {
-                        $topic->grace_period = 0;
-                        $topic->update();
-                    }
-                }
-            }
-
-            $camps = Camp::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
-            if($camps->count() > 0) {
-                foreach($camps as $camp) {
-                    if($currentTime > ($camp->submit_time + (60*60))) {
-                        $camp->grace_period = 0;
-                        $camp->update();
-                    }
-                }
-            }
-
-            $statements = Statement::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
-            if($statements->count() > 0) {
-                foreach($statements as $statement) {
-                    if($currentTime > ($statement->submit_time + (60*60))) {
-                        $statement->grace_period = 0;
-                        $statement->update();
-                    }
-                }
-            }
+            app(TimelineService::class)->releaseGracePeriods($topicNumber);
 
             $timeline = app(TimelineService::class)->upsertTimeline($topicNumber, '', $asOfTime, $message, $type, $id, $old_parent_id, $new_parent_id, '', '', '', $updateAll, $request, '', 0, $url);
 

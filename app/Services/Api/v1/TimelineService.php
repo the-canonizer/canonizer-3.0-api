@@ -2,6 +2,12 @@
 
 namespace App\Services\Api\v1;
 
+use App\Models\Statement;
+
+use App\Models\Camp;
+
+use App\Models\Topic;
+
 use App\Facades\Services\CampServiceFacade as CampService;
 use App\Facades\Repositories\TimelineRepositoryFacade as TimelineRepository;
 use App\Helpers\DateTimeHelper;
@@ -47,6 +53,45 @@ class TimelineService
         ];
     }
 
+    /**
+     * Release topic, camp and statement changes whose one-hour grace period is over.
+     * Shared by POST api/v1/timeline/store and the TimelineJob queued job.
+     */
+    public function releaseGracePeriods(int $topicNumber): void
+    {
+        $currentTime = time();
+
+        $topics = Topic::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
+        if($topics->count() > 0) {
+            foreach($topics as $topic) {
+                if($currentTime > ($topic->submit_time + (60*60))) {
+                    $topic->grace_period = 0;
+                    $topic->update();
+                }
+            }
+        }
+
+        $camps = Camp::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
+        if($camps->count() > 0) {
+            foreach($camps as $camp) {
+                if($currentTime > ($camp->submit_time + (60*60))) {
+                    $camp->grace_period = 0;
+                    $camp->update();
+                }
+            }
+        }
+
+        $statements = Statement::select('id', 'submit_time')->where('topic_num', $topicNumber)->where('grace_period', '1')->where('objector_nick_id', NULL)->get();
+        if($statements->count() > 0) {
+            foreach($statements as $statement) {
+                if($currentTime > ($statement->submit_time + (60*60))) {
+                    $statement->grace_period = 0;
+                    $statement->update();
+                }
+            }
+        }
+    }
+
     public function upsertTimeline($topicNumber, $algorithm, $asOfTime, $message, $type, $id, $old_parent_id, $new_parent_id, $topic_name, $camp_num, $camp_name, $updateAll = 0, $request = [], $timelineType = "", $k = 0, $url = null)
     {
         $algorithms = (new AlgorithmService())->getCacheAlgorithms($updateAll, $algorithm, "timeline");
@@ -84,9 +129,8 @@ class TimelineService
     }
 
     public function getRootUrl($request){
-         $url = request()->headers->get('referer');
-         $url = rtrim($url,"/");
-         $rootUrl = isset($url) ? $url:env('REFERER_URL');
+         $url = rtrim((string) request()->headers->get('referer'), "/");
+         $rootUrl = $url !== '' ? $url : (string) env('REFERER_URL', '');
          return $rootUrl;
     }
 
