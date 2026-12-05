@@ -2,125 +2,92 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Helpers\ElasticSearch;
-use App\Models\Search;
-use DB;
-use Exception;
-use Illuminate\Support\Facades\Log;
-use App\Models\Topic;
-use App\Models\Nickname;
 use App\Models\Camp;
+use App\Models\Nickname;
+use App\Models\Search;
 use App\Models\Statement;
+use App\Models\Topic;
+use App\Repository\Search\SearchSyncRepository;
+use App\Services\Search\ElasticIndexDefinition;
+use App\Services\Search\ElasticIndexGateway;
+use Exception;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
+/**
+ * Cron-safe rebuild of the search index (behaviour ported from API UI-UX-Overhaul #1404).
+ * - one run at a time per host (non-blocking flock in storage/framework; released by the OS if the process dies)
+ * - skips when the index already has documents, unless --force
+ * - aborts before touching the index when the stored procedure returns no rows
+ */
 class AddExsistingDataToElasticSearch extends Command
 {
-    protected $signature = 'elasticsearch:import';
+    protected $signature = 'elasticsearch:import {--force : Rebuild even when the index already has documents}';
     protected $description = 'Creates an index and imports all searchable data from MySQL to Elasticsearch';
 
-    public function __construct()
+    public function handle(ElasticIndexGateway $gateway, SearchSyncRepository $repository): int
     {
-        parent::__construct();
-    }
-
-    public function handle()
-    {
-        Log::info('Starting Elasticsearch import at: ' . date('y-m-d-h-i-s'));
+        $lockPath = storage_path('framework/elasticsearch_import.lock');
+        if (!is_dir(dirname($lockPath))) {
+            @mkdir(dirname($lockPath), 0775, true);
+        }
+        $lock = @fopen($lockPath, 'c');
+        if ($lock === false) {
+            $this->error("Cannot open lock file {$lockPath}.");
+            return self::FAILURE;
+        }
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            $this->warn('elasticsearch:import is already running. Exiting.');
+            Log::warning('elasticsearch:import skipped: another run holds the lock.');
+            return self::SUCCESS;
+        }
 
         try {
-            // Sync data using stored procedure
-            DB::select("CALL sp_sync_data_to_elasticsearch");
-            
-            $indexName = 'canonizer_elastic_search';
-            $elasticsearch = (new Elasticsearch())->elasticsearchClient;
+            return $this->import($gateway, $repository);
+        } catch (Throwable $e) {
+            Log::error('Elasticsearch import error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            $this->error('An error occurred. Check logs for details.');
+            return self::FAILURE;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            Log::info('Elasticsearch import finished at: ' . date('y-m-d-h-i-s'));
+        }
+    }
 
-            // Delete index if it exists (handle 404 gracefully for fresh setups)
-            try {
-                $elasticsearch->indices()->delete(['index' => $indexName]);
-                Log::info("Index '{$indexName}' deleted successfully.");
-            } catch (\Exception $e) {
-                Log::info("Index '{$indexName}' does not exist, skipping delete.");
+    private function import(ElasticIndexGateway $elasticsearch, SearchSyncRepository $repository): int
+    {
+        Log::info('Starting Elasticsearch import at: ' . date('y-m-d-h-i-s'));
+        $indexName = ElasticIndexDefinition::NAME;
+
+        $indexExists = $elasticsearch->exists($indexName);
+        if ($indexExists && !$this->option('force')) {
+            $count = $elasticsearch->count($indexName);
+            if ($count > 0) {
+                $this->info("Index '{$indexName}' already has {$count} documents. Skipping (use --force to rebuild).");
+                return self::SUCCESS;
             }
+        }
 
-            // Fetch data from MySQL
-            $body = Search::get();
-            Log::info('Fetched ' . $body->count() . ' records from MySQL.');
-            
-            // Define index mapping
-            $mapping = [
-                'index' => $indexName,
-                'body'  => [
-                    "settings" => [
-                        "analysis" => [
-                            "tokenizer" => [
-                                "my_tokenizer" => [
-                                    "type" => "whitespace"
-                                ]
-                            ],
-                            "char_filter" => [
-                                "replace_special_chars" => [
-                                    "type"        => "pattern_replace",
-                                    "pattern"     => "[^\\p{L}\\p{N}#@$\\(\\)]+",
-                                    "replacement" => " "
-                                ]
-                            ],
-                            "analyzer" => [
-                                "my_analyzer" => [
-                                    "type"        => "custom",
-                                    "tokenizer"   => "my_tokenizer",
-                                    "char_filter" => ["replace_special_chars"],
-                                    "filter"      => ["lowercase"]
-                                ]
-                            ]
-                        ]
-                    ],
-                    'mappings' => [
-                        'properties' => [
-                            'id'            => ['type' => 'keyword'],
-                            'is_live'       => ['type' => 'boolean'],
-                            'type'          => ['type' => 'keyword'],
-                            'type_value'    => [
-                                'type'     => 'text',
-                                'analyzer' => 'my_analyzer',
-                                'fields'   => [
-                                    'keyword' => [
-                                        'type' => 'keyword',
-                                        'ignore_above' => 256
-                                    ]
-                                ]
-                            ],
-                            'record_id'     => ['type' => 'integer'],
-                            'topic_num'     => ['type' => 'integer'],
-                            'camp_num'      => ['type' => 'integer'],
-                            'statement_num' => ['type' => 'integer'],
-                            'nick_name_id'  => ['type' => 'integer'],
-                            'go_live_time'  => ['type' => 'long'],
-                            'namespace'     => ['type' => 'keyword'],
-                            'link'          => ['type' => 'keyword'],
-                            'support_count' => ['type' => 'double'],
-                            'breadcrumb'    => [
-                                'type'       => 'nested',
-                                'properties' => [
-                                    'camp_num'    => ['type' => 'integer'],
-                                    'topic_num'   => ['type' => 'integer'],
-                                    'camp_name'   => ['type' => 'keyword'],
-                                    'topic_name'  => ['type' => 'keyword'],
-                                    'camp_link'   => ['type' => 'keyword'],
-                                    'go_live_time'=> ['type' => 'long']
-                                ]
-                            ]
-                        ]
-                    ]
-                ]
-            ];
-            
-            $elasticsearch->indices()->create($mapping);
-            Log::info("Index '{$indexName}' created successfully.");
+        $body = $repository->syncAndFetch();
+        Log::info('Fetched ' . $body->count() . ' records from MySQL.');
+        if ($body->isEmpty()) {
+            $this->warn('The sync procedure returned 0 rows. Aborting; the existing index is left untouched.');
+            Log::warning('elasticsearch:import aborted: 0 rows from sp_sync_data_to_elasticsearch.');
+            return self::SUCCESS;
+        }
 
-            // Process data in chunks
-            $batchSize = 250;
-            $records = $body->toArray();
-            $chunks = array_chunk($records, $batchSize);
+        if ($indexExists) {
+            $elasticsearch->delete($indexName);
+            Log::info("Index '{$indexName}' deleted successfully.");
+        }
+        $elasticsearch->create(ElasticIndexDefinition::create());
+        Log::info("Index '{$indexName}' created successfully.");
+
+        $failed = false;
+        $chunks = array_chunk($body->toArray(), 250);
 
             foreach ($chunks as $chunk) {
                 $bulkData = [];
@@ -174,7 +141,7 @@ class AddExsistingDataToElasticSearch extends Command
                         Log::info("Skipping Record ID: {$val['record_id']} {$val['type']} due to empty breadcrumb data.");
                         continue; // Skip this record
                     }
-                    $bulkData[] = ['index' => ['_index' => $indexName, '_id' => $val['id']]];
+                    $bulkData[] = ['index' => ['_index' => ElasticIndexDefinition::NAME, '_id' => $val['id']]];
 
                     $bulkData[] = [
                         'id'             => $val['id'],
@@ -195,43 +162,35 @@ class AddExsistingDataToElasticSearch extends Command
                     ];
                 }
                 
-                   // Log the payload size
-                $payloadSize = strlen(json_encode($bulkData)); // Get the payload size in bytes
-                Log::info('Payload size: ' . $payloadSize . ' bytes');
-                // Send bulk request to Elasticsearch with retry logic
-                $params = ['body' => $bulkData];
+                Log::info('Payload size: ' . strlen(json_encode($bulkData)) . ' bytes');
+                if (empty($bulkData)) {
+                    continue;
+                }
                 $maxRetries = 3;
-                $retries = 0;
-                $response = null;
-
-                while ($retries < $maxRetries) {
+                for ($retries = 1; $retries <= $maxRetries; $retries++) {
                     try {
-                        $response = $elasticsearch->bulk($params);
+                        $response = $elasticsearch->bulk($bulkData);
                         if (!empty($response['errors'])) {
-                            throw new Exception("Bulk indexing encountered errors.");
+                            throw new Exception('Bulk indexing encountered errors.');
                         }
                         break;
                     } catch (Exception $e) {
-                        $retries++;
                         Log::warning("Bulk indexing attempt {$retries} failed: " . $e->getMessage());
                         if ($retries >= $maxRetries) {
                             Log::error('Bulk indexing failed after ' . $maxRetries . ' attempts.');
                             $this->error('Some records failed to index. Check logs.');
+                            $failed = true;
                         }
                     }
                 }
-            
-                // Refresh index after each batch
-                $elasticsearch->indices()->refresh(['index' => $indexName]);
+                $elasticsearch->refresh($indexName);
             }
 
-            Log::info('Bulk indexing completed successfully.');
-            $this->info('Bulk indexing completed successfully.');
-        } catch (Exception $e) {
-            Log::error('Elasticsearch import error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            $this->error('An error occurred. Check logs for details.');
+        if ($failed) {
+            return self::FAILURE;
         }
-
-        Log::info('Elasticsearch import finished at: ' . date('y-m-d-h-i-s'));
+        Log::info('Bulk indexing completed successfully.');
+        $this->info('Bulk indexing completed successfully.');
+        return self::SUCCESS;
     }
 }

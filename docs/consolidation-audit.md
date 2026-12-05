@@ -1,0 +1,202 @@
+# canonizer-service (Lumen 8) → canonizer-3.0-api `development`: what was not carried over
+
+Read-only audit. Nothing was executed (no php/composer/artisan). All findings come from reading code and comparing it with `diff` and a function-level token diff.
+
+**Refs compared**
+
+| Repo | Ref | Head |
+|---|---|---|
+| API | `origin/development` | `bde7c56a` (2026-09-16), includes consolidation PRs #1386–#1399 and defect fixes #1410 (`0b7fefd9`, `920811e9`) |
+| Service | `origin/master` | `b409b8e` |
+| Service | `origin/UI-UX-Overhaul` | `9ba5258` (265 commits / 138 non-merge commits ahead of master, 56 files) |
+| Service | `0b3d054^` ("pre-bot" snapshot of UI-UX, 2026-02-18) | used to separate "lost in the port" from "added after the port" |
+
+The scratch worktrees (left in place) are in `canonizer-audit/wt/{api-dev,svc-master,svc-ui,svc-prebot}`.
+
+**How the port was done (from API history):** `90f3e1f1` (routes), `29a2340a` (services/repos/facades/resources), `726b91a8` (requests/models), `5ee585fe` (parameters reordered), `fb3c8d8d` (Lumen→Laravel controller), `8450a1b2`, `db42182d` (support-sum rewrite), `1d22b3b0`, then #1410 (`0b7fefd9` restored view counting, `920811e9` removed the Lumen Kernel/Handler). The ported code matches the UI-UX-Overhaul state of about 2026-02-18. The diffs against `svc-prebot` are much smaller than the diffs against `master` for the tree, timeline and topic code. The only UI-UX commit after that date, `0b3d054` (2026-06-22), was never ported.
+
+File mapping used: `app/Services/X.php` → `app/Services/Api/v1/X.php`; `app/Model/v1/X.php` → `app/Models/X.php`; `routes/Api/v1/api_v1.php` → `routes/api.php:233-264`; Lumen global facade aliases → `App\Facades\…` or `new X()`.
+
+---
+
+## Summary (counts)
+
+| Category | Count |
+|---|---|
+| Inventory items checked (routes 9, commands 8 + schedule, events 1, jobs 0, models 22, migration 1, services/repos/helpers ≈95 functions, requests 4, resources 3, middleware/auth 2, env keys 40) | — |
+| **Missing** | **10** |
+| **Moved but differs** | **18** (5 of them are high-risk defects that break existing behaviour) |
+| **Moved OK** | **34** rows in the table at the end (several rows group many functions) |
+| UI-UX-Overhaul feature groups (31 groups covering all 138 non-merge commits) | **Present 19 · Partly 8 · Absent 2 · N/A 2** |
+| Places where the API still calls a canonizer-service URL over HTTP | **3**, plus **2** loopback calls to the API itself that were inherited from the service |
+
+---
+
+## Missing (highest risk first)
+
+| # | Item (service) | Branch | Evidence | Risk / effect |
+|---|---|---|---|---|
+| M1 | **`X-Api-Token` service guard.** `AuthServiceProvider::boot()` `viaRequest('api')` compares header `X-Api-Token` to `env('API_TOKEN')`, and the `auth` route middleware is `App\Http\Middleware\Authenticate`. | UI (`svc-ui/app/Providers/AuthServiceProvider.php:33-41`, `bootstrap/app.php:130-132`, routes `api_v1.php:9,10,29`) | The API has no receiver for `X-Api-Token` anywhere. Its v1 routes use Passport instead: `routes/api.php:237,238,253` `->middleware('auth:api')`, with `config/auth.php:44-47` `api` → `passport`. The API's own senders still send `X-Api-Token`: `app/Jobs/CanonizerService.php:94`, `app/Jobs/TimelineJob.php:90`, `app/Http/Controllers/TopicController.php:2748`. | **High.** If `CS_APP_URL` is pointed at the API, every tree/timeline update job is rejected (no Passport token). If it still points at the old Lumen service, the old service is still doing the work. See "Still calls the old service". |
+| M2 | **Bot (AI agent) score exclusion.** `exclude_bots` on `tree/get` and `topic/getAll`, command `tree:bot:all` (`CreateBotExcludedTopicTreeCommand`), `Helpers::getBotNickNameIds()`, `CampService::adjustSupportPointForBots()`, `*_excl_bots` Mongo fields, validation rules. | UI only, `0b3d054` (2026-06-22) | `grep -ri "exclude_bots\|excl_bots\|tree:bot\|getBotNickNameIds"` over API `app/ routes/ database/` returns nothing. `app/Console/Commands/` has no bot command. | **High** (whole feature absent). Clients that send `exclude_bots=1` get bot-inclusive scores without any error. |
+| M3 | **`App\Models\SharesAlgorithm`** (service `App\Model\v1\SharesAlgorithm`, table `shares_algo_data`) | both | `app/Services/Api/v1/AlgorithmService.php:7,211,226,232` reference `App\Models\SharesAlgorithm`. No such class exists. The API has `App\Models\ShareAlgorithm` (`app/Models/ShareAlgorithm.php:8`, same table). | **High.** `shares` and `shares_sqrt` throw "class not found" (an `Error`, not caught by `catch (\Exception)`). Both are in the timeline algorithm list (`AlgorithmService.php:24`), so `timeline:all` and event-line updates are affected. |
+| M4 | **`curlExecute` used by the `ether` algorithm** (service `UtilHelper::curlExecute`) | both | `AlgorithmService.php:171` calls `\App\Library\Util::curlExecute(...)`. `App\Library\Util` does not exist (`app/Library` holds only `General.php` and `wiki_parser/`). | **Medium-High.** `ether` throws for any nickname whose user has rows in `ether_addresses`. It is in the timeline list. |
+| M5 | **Migration `2022_12_26_101337_create_command_histories_table`** | both | `grep -r command_histories api-dev/database` finds nothing. The model is `app/Models/CommandHistory.php:9`. `tree:all`, `timeline:all` and the `remove:*` commands write to it. | **Medium.** Works against the existing shared MySQL. A fresh install, the test DB or a Postgres setup (the README claims dual-DB support) has no table, so those commands fail at their first line. |
+| M6 | **CORS allow-list for `/api/v1/*`** (`CorsMiddleware`: `ACCESS_CONTROL_ALLOW_ORIGIN`, falls back to `ACCESS_CONTROL_ALLOW_ORIGIN_SPECIFIC`, `Allow-Credentials: false`) | both | The API has a copy at `app/Http/Middleware/CorsMiddleware.php`, but it is never registered: `bootstrap/app.php:14-20` aliases only `Xss`, `client`, `admin`, and no other file references it. There is no `config/cors.php`. | **Medium.** Unsure: the effective policy is Laravel 11's framework-default `HandleCors` (allow `*` on `api/*`). That would be wider than the service's allow-list. Needs a header check against a running instance. |
+| M7 | **Env keys the merged code reads but that `.env.example` does not list:** `CS_APP_URL`, `CS_STORE_TREE`, `API_APP_URL`, `API_COMMIT_CHANGE`, `API_AGREE_CHANGE_FOR_LIVE`, `QUEUE_NAME`, `REFERER_URL`, `ETHER_URL`, `ETHER_KEY`, `ACCESS_CONTROL_ALLOW_ORIGIN_SPECIFIC` | UI | Readers: `Jobs/CanonizerService.php:79,82`, `Api/v1/TreeController.php:97,120,154`, `Services/Api/v1/TreeService.php:103`, `TimelineService.php` (`getRootUrl`), `AlgorithmService.php:158-159`. `api-dev/.env.example` has none of these keys. (`PAGE_PER_RECORD` is in the service `.env.example` but nothing reads it.) | **Medium.** If `API_APP_URL` or `API_COMMIT_CHANGE` is unset, `tree/store` posts to `"/"`. If `QUEUE_NAME` is unset, the pending-job check in `TreeController::find` (`:154`) matches `queue IS NULL`. If `REFERER_URL` is unset, links built without a Referer are relative. |
+| M8 | **OpenAPI docs for the v1 endpoints** (`@OA` annotations: TreeController 49, TopicController 72, TimelineController 34; `public/canonizer_service.html`; "Canonizer Service" server spec) | UI (`dc884c4`, `570e9d2`, `b7d9570`, `8c58105`, `9e0fb4e`, `3a772d7`, `412d602`) | The API's `app/Http/Controllers/Api/v1/*.php` have 0 `@OA` lines. `public/` has only `canonizer_api.html`. `app/Swagger/OpenApiSpec.php` describes "Canonizer API" only. | Low (documentation only). |
+| M9 | **`timeline:score`** (`ScoreupdateTopicTimelineCommand`, commit `9daf585`) | master only (deleted on UI-UX) | Not in `api-dev/app/Console/Commands/`. | Low. The UI-UX branch dropped it on purpose. Listed for completeness. |
+| M10 | **Models `Person` and `SupportInstance`** | both | Not in `app/Models/`. `Person` was used only by `Helpers::getNickNamesByEmail` (the API now uses `DB::table('person')`, `Helpers.php`) and by the bot feature (M2). `SupportInstance` appeared only in an unused relation (`TopicSupport.php:39`). | Low (only needed if M2 is ported). |
+
+---
+
+## Differs (moved, but behaviour changed)
+
+High-risk items first. "Svc" means `svc-prebot` / `svc-ui` (identical for these functions unless stated).
+
+| # | Item | Service behaviour | API `development` behaviour (evidence) | Risk |
+|---|---|---|---|---|
+| D1 | **`POST /api/v1/timeline/store` → `TimelineService::upsertTimeline`** | Called with `(topic, '', asOf, updateAll, request, message, type, id, old_parent, new_parent, …, url)`. This matches the service signature. | `5ee585fe` reordered the signature to `upsertTimeline($topicNumber, $algorithm, $asOfTime, $message, $type, $id, $old_parent_id, $new_parent_id, $topic_name, $camp_num, $camp_name, $updateAll=0, $request=[], …)` (`Services/Api/v1/TimelineService.php:50`). The controller still passes the **old order** (`Http/Controllers/Api/v1/TimelineController.php:66`). Result: `message`←updateAll, `type`←Request object, `id`←message, `old_parent_id`←type, `new_parent_id`←id, `topic_name`←old_parent_id, `camp_num`←new_parent_id, `updateAll`←"". `timeline:all` (`CreateTopicTimelineCommand.php:125`) uses the new order correctly. | **High.** Every event-line entry written through the API endpoint (`TimelineJob` → `CS_STORE_TIMELINE`) stores shifted fields and recomputes all 20 algorithms. |
+| D2 | **Religion and political score algorithms** (`PhD`, `christian`, `secular`, `mormon`, `uu`, `atheist`, `transhumanist`, `united_utah`, `republican`, `forward_party`, `democrat`, `utah_forward_party`) | `CampService::campCount(...)` through the global Lumen facade alias. | `Services/Api/v1/AlgorithmService.php:56,70,76,86,92,101,119,125,131,136,142,279` call `CampService::campCount(...)`. Inside `namespace App\Services\Api\v1` that resolves to the concrete class (the file imports only `CampServiceFacade`, line 11). `campCount` is non-static (`CampService.php:477`), so PHP 8 throws `Error: Non-static method … cannot be called statically`. `prepareCamp*` catch only `\Exception`. | **High.** `timeline:all` and `/timeline/store` iterate all 20 algorithms and die at `PhD` for any topic with support. `tree/get` and `topic/getAll` with one of these algorithms return 500. Only `blind_popularity`, `mind_experts`, `computer_science_experts` (the tree cache list) and `sandy_city*` work. |
+| D3 | **Support tree totals and order** (`CampService::getSupportTree` / `traverseChildTree`) | Uses `CampService::sumTranversedArraySupportCount()`, which recurses on `delegates` and adds delegate scores, then `sortTraversedSupportCountTreeArray()` (score desc). These four helpers are listed as missing in the API. | Uses `TopicSupport::sumTranversedArraySupportCountP($array)` (`CampService.php:815`). That function reads `$array['children']` unconditionally (`Models/TopicSupport.php:188`), and support nodes have no `children` key. Under Laravel's error handler the "Undefined array key" warning becomes an `ErrorException`, which `getSupportTree`'s `catch (\Exception) { return []; }` (`:817-819`) swallows. `traverseChildTree` returns `array_values` without sorting (`:850`). | **High (very likely; confirm with one `tree/get` on a topic with supporters).** `support_tree` comes back `[]` for every camp with supporters, in both freshly generated Mongo trees and the MySQL path. That also hides `camp_leader` and delegate data. Even if no exception were thrown, delegates would not be summed and supporters would not be sorted. |
+| D4 | **Camp children as of a date** (`campChildrens`, `prepareCampTree`, `prepareCampTimeline`, `traverseCamp*`) | `prepareCampTree` and `prepareCampTimeline` load the as-of (or review) camp set into `sessionTempArray["topic-child-{topic}"]`. `campChildrens` filters that set, and child titles come from `getLiveCamp(... asOf)`. | `campChildrens` (`CampService.php:54-71`) queries `camp` where `go_live_time <= time()` and `grace_period = 0`, ignoring `$asOfTime` and `asOf=review`, with `groupBy('camp_num')` and no aggregate (arbitrary row). `prepareCampTimeline` (`:419-442`) no longer loads `topic-child` or the support snapshots. Child `title` is now `$child->camp_name` from that row (`:225,463`). | **High.** Trees for `asof=bydate`, `asof=review` and **every historical timeline point** use today's camp structure and names. Camps created later appear in the past, and camps since removed disappear from history. |
+| D5 | **Tree response envelope** (`TreeResource`) | `{"data":…, "code":200, "success":true}`. An error from `TreeService` (`["code"=>401,…]`) is passed through. | `{"status_code":200,"message":"Success","data":…,"error":null}`. No `code` or `success` keys (`Http/Resources/TreeResource.php:22-45`). The 401 pass-through now checks `status_code` (`:18`), but `TreeService` still returns `code` (`TreeService.php:72,94`), so errors come back as a 200 "Success". | **Medium-High.** `Jobs/CanonizerService.php:110-111` reads `['success']` and `['code']`. Against the API endpoint that would throw "Undefined array key" in the job. Front-end callers that check `code`/`success` break. |
+| D6 | **`POST /api/v1/timeline/get` response** (`TimelineController::find` + `TimelineResource`) | `data` = the timeline document with `_id`, `topic_id`, `algorithm_id`, `created_at`, `updated_at` removed. `store` passes a 401 through. | `data` = `{topic_name, timeline:[{as_of_date,event}], …all raw fields incl. _id}` (`Http/Resources/TimelineResource.php:17-54`). The strip loop was removed (`TimelineController.php:74-99`). The 401 pass-through in the resource was removed. | Medium (response shape change for the front end). |
+| D7 | **`topic/getAll` and `remove-sandbox-tree` errors** (`TopicRequest`, `TopicResource`) | `TopicRequest::errorResponse` returns `{status_code:422, message, data:null, errors:{message, errors}}`. `TopicResource` uses `errors:{message, errors}`. | `TopicRequest` has no custom formatter (Laravel default `{message, errors}`), `Http/Requests/TopicRequest.php`. `TopicResource` uses `error:` instead of `errors:{…}`. `namespace_id` is now `nullable|integer`. | Low-Medium. |
+| D8 | **`namespace_id: ""` ("all namespaces") on `topic/getAll`** | Lumen keeps `""`, and the Mongo path skips the namespace match (`TopicRepository` `if ($namespaceId !== '')`). | Laravel 11's default `ConvertEmptyStringsToNull` turns `""` into `null`. The controller test `!== ""` then casts it to `0` (`Api/v1/TopicController.php:31`), and the Mongo path matches `namespace_id = 0` (`Repository/Topic/TopicRepository.php:59-64`). | **Medium, unsure.** It depends on the global middleware (not overridden in `bootstrap/app.php`) and on whether the front end sends `""`. |
+| D9 | **Supporter link** `Nickname::getNickNameLink` | `/user/supports/{id}?topicnum=…&campnum=…&namespace=…` | `/user/supports/{id}?canon={namespace}` (`Models/Nickname.php:124`). The API's own pre-existing version was kept. | Low-Medium (`nick_name_link` in support trees changes). |
+| D10 | **Tree `topic_tags`** `TopicTag::getRelatedTagIds` | Tags for the **live topic record id** (`where('topic_id', $liveTopic->id)`). | Tags by `topic_num` across all topic records (`Models/TopicTag.php:60-63`). | Unsure: depends on whether `topics_tags` keeps rows for superseded topic records. |
+| D11 | **`getLiveCamp(asOf='bydate')`** | Does not filter `objector_nick_id` for `bydate`. | Always filters `objector_nick_id IS NULL` (`CampService.php:28-44`). | Low (arguably a fix). |
+| D12 | **Browse statements** `Statement::getLiveStatementsByTopics` | No draft filter. | Adds `->where('is_draft', 0)` (`Models/Statement.php:368`). | Low (likely intended). |
+| D13 | **Error handling.** Typed `Camp*Exception` / `ShareAlgorithmException` replaced by `\Exception`, and some errors swallowed. | Throws `CampTreeException`, `CampURLException` and others. | `getSupportTree`→`[]`, `getTopicCampSubscriptions`→`[]`, `getTopicCampUrl`/`getSeoBasedUrlPortion` → plain fallback URL, `getReviewCamp`→`null` (`CampService.php:684-748, 750-820, 852-866`). | Low on its own, but it hides D3. |
+| D14 | **`GET /api/v1/tree/all`, `/timeline/all`, `/timeline/adding-specific-topic/{t}/{a}`** | `ini_set('max_execution_time', 3000)`, then `dd()` with the elapsed time. No auth. | JSON message only. No `max_execution_time` override (`routes/api.php:240-262`). Still unauthenticated. | Low-Medium. A full regeneration over HTTP will likely hit the default PHP time limit. Unauthenticated full regeneration remains, as before. |
+| D15 | **View counting** (`IncreaseTopicViewCountListener`) | Ran synchronously (`QUEUE_CONNECTION=sync`). | `ShouldQueue` on `env('CAMP_VIEWS_QUEUE','camp-views-count')` (`Listeners/IncreaseTopicViewCountListener.php:11-36`). Restored in `0b7fefd9` and wired at `Providers/EventServiceProvider.php:112`. | Low. Needs a worker on that queue. |
+| D16 | **`POST /api/v1/tree/store`, `/timeline/store`, `/tree/remove-sandbox-tree` auth** | UI: `auth` (X-Api-Token). master: no auth on `store`. | `auth:api` Passport (`routes/api.php:237,238,253`). | **High.** Same root cause as M1, counted once here for the routes. |
+| D17 | **Tree node shape** | Root and child nodes without `level`/`camp_name`. | Adds `level` and `camp_name` (`CampService.php:171,173,223,225`). | Low (additive). |
+| D18 | **`getMindExpertScoreMultiplier` cache key** | Key includes `asOfTime` only when `$_REQUEST['asof']=='bydate'`. | Always keyed by `$asOfTime` (`CampService.php:635`). | Low (more cache entries, arguably more correct). |
+
+---
+
+## Service UI-UX-Overhaul changes not in the API
+
+`git log origin/master..origin/UI-UX-Overhaul` has 138 non-merge commits, grouped by feature or ticket below. For each commit, the added lines that survive on the branch tip were searched for in the mapped API file. Every group marked Partly or Absent was then read by hand.
+
+| # | Feature / ticket | Commits | Status in API `development` | Evidence |
+|---|---|---|---|---|
+| 1 | Exclude AI-agent (bot) support from scoring | `0b3d054` | **Absent** | 4/92 surviving lines found, all incidental. See M2. |
+| 2 | Swagger / OpenAPI docs for Tree, Topic, Timeline | `dc884c4` `570e9d2` `b7d9570` `8c58105` `9e0fb4e` `3a772d7` `412d602` | **Absent** (for v1) | See M8. |
+| 3 | Event line / timeline generation (history builders, URLs, objected events, duplicates, delegated nicknames, old topic names, algorithm list) | `46db2ab` `eba4381` `f8332f3` `175bfd4` `1e57454` `52acd1c` `0de9b64` `c8de714` `9baa935` `d961d7d` `a7d6f50` `7abfea9` `c6958da` `2a9d0fc` `911ef86` `b758eb1` `410dcfb` `3f7b02b` `73a6708` `e3c0c18` `0587613` | **Partly** | Code present: `Console/Commands/CreateTopicTimelineCommand.php:148,196,319,376` (identical history builders) and `Services/Api/v1/TimelineService.php`. At runtime it is broken by D1 (store argument order), D2 (12 algorithms throw), M3/M4 (shares, ether) and D4 (historical points use current camps). |
+| 4 | Add more algorithms and cache all algorithms in Mongo (`can-246`, `utah_forward_party`) | `f7aea97` `d49efb1` `0b75e02` | **Partly** | The list is present (`AlgorithmService.php:24`, `utah_forward_party` at `:277-280`). The algorithms themselves are broken by D2, M3 and M4. |
+| 5 | `camp_leader` in the support tree | `b680263` `4f46fb3` | **Partly** | Present at `CampService.php:781,845`, but the support tree is very likely emptied by D3. |
+| 6 | Topic tags stored in the Mongo tree | `347d7b2` | **Partly** | `topic_tags` key present (`CampService.php:190`). Lookup semantics differ (D10). |
+| 7 | Validation responses / 404 for unknown topic | `8ce25a4` `0a87be5` `6d473cc` `5bb8950` `71b8240` `8bfd5c3` `2c3b6d9` | **Partly** | Present for `TreeStoreRequest` (`Http/Requests/TreeStoreRequest.php:54-77`). `TopicRequest` custom envelope absent (D7). |
+| 8 | Auth on the store APIs | `b3e2e02` (tree), `8562fd8` (timeline) | **Partly** | Routes are protected, but with Passport, not the `X-Api-Token` the callers send (M1/D16). |
+| 9 | Sandbox tree/timeline cache removal endpoint | `c36fece` `dd20035` `fbb6f36` | **Partly** | Route and controller present (`routes/api.php:238`, `Api/v1/TopicController.php:135-150`). Auth differs (D16). |
+| 10 | Store-time live/commit handling (24 h jobs, job order, hierarchy before commit, camp number, `is_valid_as_of_time`) | `56aba2d` `de7d425` `a0e4d7d` `d86681a` `f443e0b` `2f8d80d` `bbf18c7` `62fe320` `7a1bacd` `7fe1508` | **Partly** | Logic present (`Api/v1/TreeController.php:28-131`, `:195-200`). It still works by HTTP loopback to `API_APP_URL` (see "Still calls"), and its env keys are undocumented (M7). |
+| 11 | MongoDB driver move to `MongoDB\Laravel` | `11b0c8c` `accbab3` `0386c52` `4c28040` | Present | `composer.json` `mongodb/laravel-mongodb ^5.0`, `Models/Tree.php:5`, `config/database.php:57-61`. |
+| 12 | Bulk fetch on getAll (supporters, counts, tags, statements) | `f5fc506` `ea3e1eb` `72d77a4` `8997fc9` | Present | `Api/v1/TopicController.php:80-84`, `Models/Support.php:935,944`, `Models/Tag.php:46`, `Models/Statement.php:361` (adds `is_draft`, D12). |
+| 13 | CAN-SERVICE-1438 supporter data fixes | `34fef0f` `c4b9614` `e06da55` | Present | `Api/v1/TopicController.php:91-101`. |
+| 14 | CAN-SERVICE-360 remove API v2 | `d32d606` | Present | No v2 routes or controllers; the v1 refactor is carried over. |
+| 15 | CAN-SERVICE-1687 hide user profile; CAN-SERVICE-1703 drop active-tag check | `268b858` `985b6ee` `6b85758` `4e77c8a` | Present / superseded | These touched `Api/v2` only, which `d32d606` later deleted. v1 sends initials only (`TopicController.php:91-95`). `Tag::getTagsByTopicNums` is identical. |
+| 16 | Browse page: statement as text | `7059ee7` | Present | `Models/Statement.php:361-383`. |
+| 17 | CAN-SERVICE-1604 total supporters count | `ffc3ca6` `f1688e3` `f088797` | Present | `Api/v1/TopicController.php:99,105,113`. |
+| 18 | `is_rank_hidden` on getAll and on topic detail | `451681b` `d7da127` | Present | `Api/v1/TopicController.php:117-125`, `Api/v1/TreeController.php:210-216`, `Models/TopicSupport.php` `checkIfAnySupportExists`. |
+| 19 | Topic-tag filter on browse (Mongo and DB) | `d6db01e` `48f1c01` `09e3858` | Present | `CampService.php:937-940`, `Repository/Topic/TopicRepository.php:40`. |
+| 20 | CAN-SERVICE-1060 browse page API | `7210923` `a90a271` `0bbcbc3` `1407cac` `19fd45f` `d9355d8` `5b6cf34` | Present | `page=browse` handling (`Api/v1/TopicController.php:63-66,84`), `Models/Tag.php`, `TopicTag.php`, `UserTag.php`. |
+| 21 | CAN-SERVICE-1020 topic/camp view tracking | `7596038` `b8fa152` `860d64f` `3e32c10` `e32fa45` `e042823` | Present (restored in `0b7fefd9`) | `Api/v1/TreeController.php:205-209`, `Events/IncreaseTopicViewCountEvent.php`, `Listeners/IncreaseTopicViewCountListener.php` (queued, D15). |
+| 22 | Remove Mongo trees whose topic no longer exists | `64794e3` `b6a6025` | Present | `Console/Commands/RemoveDbNonExistingTopicInMongo.php`. Not scheduled in either repo. |
+| 23 | getAll query fixes: duplicates, sort, archive, special characters, same response for Mongo and DB, DB fallback, pagination | `3c78841` `de42b81` `85581fd` `3caad33` `3ebec73` `f21bed7` `ece90d6` `18e7090` `ef2933e` `c80ef42` `b5b7a1b` `afe1d31` `d914280` `53a501c` `d25c6d2` `c4bf854` `1f6d560` | Present | `Repository/Topic/TopicRepository.php` (functions identical apart from `(string)` casts), `CampService.php:912-1000`. |
+| 24 | Owner code → `user_id` (CAN-878) | `c139ac8` `d1676de` `491bae8` | Present | `Helpers::getNickNamesByEmail` uses `person.email`→`id`. The API's own `Nickname` model is used. |
+| 25 | Collapsed tree camp IDs | `03d26bc` | Present | `Api/v1/TreeController.php:202`. |
+| 26 | Timeline URL route for testers | `8562fd8` | Present | `routes/api.php:259-262` (D14). |
+| 27 | CreateTopicTreeCommand refactor (Sonar) | `9c975e2` | Present | `Console/Commands/CreateTopicTreeCommand.php`. Only logging differs. |
+| 28 | Sonar workflow | `aef52f6` `55f8284` `5c215c9` | Present | The API has its own `.github/workflows/sonar_cube.yml`. |
+| 29 | Unit tests (getAll, tree get, validation) | `12bfd38` `7744b43` `b78fd4d` `3385f41` `71b8240` | Present (files only; content not verified, nothing run) | `api-dev/tests/GetAllTopicsApiTest.php`, `TreeGetApiTest.php`, `TreeStoreApiTest.php`, `TimelineGetApiTest.php`. |
+| 30 | "Testing by logs" | `988a120` `eaba217` `2ecca65` `8975437` `b297312` `b6a80f5` `d9f6295` `c5a207a` `c6c5687` `f50d2a6` | N/A | No lasting code. `f50d2a6`'s single surviving line is present. |
+| 31 | Statement model `Str` import; Mongo alias shim in `bootstrap/app.php` | `e22dd37` (+ `0386c52` `4c28040` bootstrap parts) | N/A | Lumen bootstrap; not needed in Laravel 11. |
+
+---
+
+## Still calls the old service
+
+| # | Where (API `development`) | What it calls | Notes |
+|---|---|---|---|
+| S1 | `app/Jobs/CanonizerService.php:75-96`. Dispatched from `app/Helpers/Util.php:292,294,317` with `endpointCSStore => env('CS_STORE_TREE')` (`:283,314`) | `POST {CS_APP_URL}/{CS_STORE_TREE}` with header `X-Api-Token` | This is the tree-recompute call after every topic, camp or support change. Neither `CS_APP_URL` nor `CS_STORE_TREE` is in `.env.example`. If it points at the API, it fails on M1/D16 auth and then on D5 (`['success']`/`['code']` missing). |
+| S2 | `app/Jobs/TimelineJob.php:71-92`. Dispatched from `Util::dispatchTimelineJob` (`Util.php:614-675`) at about 20 call sites (TopicController, CampController, Camp model, Helpers/TopicSupport) | `POST {CS_APP_URL}/{CS_STORE_TIMELINE}` with `X-Api-Token`. `.env.example:95` still sets `CS_STORE_TIMELINE=api/v1/timeline/store` | Event-line updates. If they reach the API they hit M1 and then D1/D2. |
+| S3 | `app/Http/Controllers/TopicController.php:2741-2751` (`deleteTopic`, added `7d57e34b`) | `POST {CS_APP_URL}/api/v1/tree/delete` with `X-Api-Token` | No `tree/delete` route exists on **any** service branch or in the API, so this call always fails silently. `restoreTopic` tells admins to "Run tree:all on the canonizer-service" (`:2785`). |
+| S4 | `app/Http/Controllers/Api/v1/TreeController.php:86-131` (`agreeToChange`, `commitTheChange`) | `POST {API_APP_URL}/{API_AGREE_CHANGE_FOR_LIVE}` and `{API_COMMIT_CHANGE}` with `Authorization: Bearer: {API_TOKEN}` | Loopback HTTP from the merged code into the API's own `canonizer/api/commit/change` and `agree-to-change` routes (`routes/api.php:227-230`, checked at `TopicController.php:527,1492`). Formerly a service→API call. It should now be a direct method call. Env keys are undocumented (M7). |
+| S5 | `.env.example:95-96` (`CS_STORE_TIMELINE`, `CS_GET_TIMELINE`), `app/Helpers/UtilHelper.php:25` (`CS_CRON_DATE`) | Configuration only | `CS_GET_TIMELINE` is read nowhere. |
+
+From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either the old Lumen service is still in the write path for trees and timelines, or (if it points at the API) S1 and S2 fail on auth and response shape. Both outcomes mean the merge is incomplete.
+
+---
+
+## Moved OK (compact)
+
+| Service item | API `development` counterpart |
+|---|---|
+| `POST /api/v1/tree/get` request handling, Mongo/MySQL selection, pending-job check, `camp_exist`, `is_valid_as_of_time`, rank hidden, view event | `Api/v1/TreeController.php:133-220` (response envelope: D5) |
+| `POST /api/v1/topic/getAll` main flow | `Api/v1/TopicController.php:26-132` (except D7, D8, M2) |
+| `TopicController@removeCacheSpecificTopics` | `Api/v1/TopicController.php:135-150` |
+| `tree:all` | `Console/Commands/CreateTopicTreeCommand.php` (logging only) |
+| `truncate:trees` | `Console/Commands/TruncateOldTrees.php` |
+| `tree:remove-duplicate` | `Console/Commands/RemoveDuplicateTrees.php` |
+| `tree:remove-non-latest` | `Console/Commands/RemoveNonLatestTreesCommand.php` |
+| `remove:nonexistingtopics` | `Console/Commands/RemoveDbNonExistingTopicInMongo.php` |
+| `timeline:all` (command code) | `Console/Commands/CreateTopicTimelineCommand.php` (runtime affected by D2, D4, M3, M4) |
+| Schedule `tree:remove-non-latest` daily | `bootstrap/app.php:23` |
+| Console auto-registration (Lumen `$commands`) | Laravel 11 auto-discovers `app/Console/Commands` |
+| Event `IncreaseTopicViewCountEvent` | `Events/IncreaseTopicViewCountEvent.php` (listener: D15) |
+| Jobs | The service had only `ExampleJob`; nothing to port |
+| `TreeService` (`prepareMongoArr`, `getConditions`, `upsertTree`, `getTopicTreeFromMysql`, `getRootUrl`) | `Services/Api/v1/TreeService.php` |
+| `TopicService` (all 9 functions) | `Services/Api/v1/TopicService.php` |
+| `TimelineService` (`prepareMongoArr`, `getConditions`, `getRootUrl[History]`, `array_single_dimensional`, `getTimelineUrl`, `replaceSpecialCharacters`, `getTopicConditions`) | `Services/Api/v1/TimelineService.php` (the service's unused `getTopicTreeFromMysql` was dropped) |
+| `CampService` scoring: `getCamptSupportCount`, `getCampAndNickNameWiseSupportTree`, `delegateSupportTree`, `getDelegatesScore`, `getDelegatesFullScore` | `Services/Api/v1/CampService.php:73-106, 267-417, 881-910` |
+| `CampService` expert/count: `campTreeCount`, `campCount`, `getExpertCamp`, `mindExpertsNonSpecial`, `getMindExpertScoreMultiplier` | `CampService.php:477-680` (D18) |
+| `CampService` misc: `getAllAgreementTopicCamps`, `getTopicCampSubscriptions`, `changeArrayExplicity`, `getCampCreatedDate`, `getReviewCamp`, `getTopicCampUrl`, `getSeoBasedUrlPortion` | `CampService.php` (D13 for error paths) |
+| `AlgorithmService`: `getAlgorithmKeyList`, `getCacheAlgorithms`, `blind_popularity`, `mind_experts`, `computer_science_experts`, `sandy_city*` | `Services/Api/v1/AlgorithmService.php` (others: D2, M3, M4) |
+| `TreeRepository` (`createTree`, `upsertTree`, `findLatestTree`, `findTree`) | `Repository/Tree/TreeRepository.php` (logging only) |
+| `TimelineRepository` (all) | `Repository/Timeline/TimelineRepository.php` (identical) |
+| `TopicRepository` (`getTopicsWithPagination`, `getTopicsWithPaginationWithFilter`, `getTotalTopics`, `filterEmptyMongoStages`, `escapeSpecialCharacters`) | `Repository/Topic/TopicRepository.php` (UI-UX dropped `getTotalTopicsWithFilter`, unused) |
+| `UtilHelper` (all 6) | `Helpers/UtilHelper.php` (identical) |
+| `DateTimeHelper::getAsOfDate` and `DateTimeHelperFacade` | `Helpers/DateTimeHelper.php`, used via `new DateTimeHelper()` |
+| `Helpers` (`getStartOfTheDay`, `getNickNamesByEmail`, `renderParentsCampTree`, `getCampViewsByDate`) | `Helpers/Helpers.php` |
+| Service and repository facades (Lumen aliases) | `Facades/Services/*`, `Facades/Repositories/*`, `Facades/Helpers/UtilHelperFacade.php`, `Providers/ServiceServiceProvider.php`, `RepositoryServiceProvider.php` |
+| `TreeStoreRequest` (rules, 404 envelope), `TimelineStoreRequest`, `RemoveTopicsRequest` | `Http/Requests/*` (without `exclude_bots`, M2) |
+| Mongo models `Tree`, `Timeline` | `Models/Tree.php`, `Models/Timeline.php` |
+| `TopicView`, `Tag`, `UserTag`, `CommandHistory`, `CampSubscription`, `EtherAddresses`, `Namespaces` | `app/Models/*` (CommandHistory migration: M5) |
+| `Support::getSupportersByTopicIds`, `getSupporterCountsByTopicIds`; `Tag::getTagsByTopicNums`; `TopicSupport::checkIfAnySupportExists`; `Nickname::getUserByNickName` | Identical in `app/Models/*` |
+| Mongo connection config (`MONGODB_DSN`, `MONGODB_DB`) | `config/database.php:57-61` |
+| Exception handler `dontReport` list | `bootstrap/app.php:25-37` (`920811e9`) |
+| `AgreementCampsException` | `Exceptions/Camp/AgreementCampsException.php` (identical) |
+
+---
+
+### Notes on certainty
+
+- Not runtime-verified (no code was run): D3 depends on Laravel converting the undefined-key warning into an exception, which is the default `HandleExceptions` behaviour. D8 depends on Laravel 11's default global middleware. M6 depends on the framework-default CORS config.
+- D1, D2, M3 and M4 are statically certain: wrong argument order, a static call to an instance method, and references to classes that do not exist.
+- The model methods missing from API `Camp`, `Topic`, `Algorithm`, `Nickname`, `Statement`, `Support` and `TopicSupport` (for example `Camp::campTree`, `TopicSupport::topicSupportTree`, `Algorithm::get_mind_expert_score_multiplier`) were checked. Nothing in the ported v1 code calls them; they were legacy 2.0 model code in the service too. They are not counted as missing.
+
+---
+
+## Milestone 9: Elasticsearch review (2026-12-06)
+
+### Merged ES fixes (`fc941cf8`, `ec00eebb`, `da759231`, `c810ef77`, via merge `1534b5bb`)
+- `tests/ElasticSearchFixTest.php` passes (12 tests). `app/Models/Search.php` aggregates on `type.keyword`.
+- The ES client package was missing on this branch (`elasticsearch/elasticsearch` removed in `7775781e`), so `new ElasticSearch()` would fatal outside testing. Restored as `^8.10` (same as UI-UX-Overhaul).
+- Neither index mapping had a `type.keyword` sub-field, so `type_counts` was empty on any index this app created. Fixed in the shared definition.
+
+### `cba3867c` review against development `ed092763` — decision: **keep all of it, no reverts**
+| Hunk | Finding | Decision |
+|---|---|---|
+| `ElasticSearch` constructor (basic auth only when a username is set) | Byte-identical to `ed092763` (diffed lines 12-26). | Keep |
+| `ElasticSearch::ingestData` try/catch + log | Only catches and logs; testing short-circuit unchanged. | Keep |
+| `ProfileController::getUserTags` try/catch | Logs and rethrows; response unchanged. | Keep |
+| `GET get-user-tags`, `POST save-user-tags` (`routes/api.php:141-142`) | Inside the `auth:api` group (`routes/api.php:118`, closed at `:209`). Not on development, so no duplicate route. | Keep |
+
+### One index definition and cron-safe import
+- `App\Services\Search\ElasticIndexDefinition::create()` is the only mapping. `ElasticSearch::ensureIndexExists()` and `elasticsearch:import` both use it (`is_archive: boolean`, `breadcrumb_data: text`, `type` keyword with `keyword` sub-field; the old nested `breadcrumb` is gone).
+- `elasticsearch:import {--force}`: non-blocking `flock` on `storage/framework/elasticsearch_import.lock` (no `posix_kill` needed; the OS releases it if the process dies), skips when the index has documents unless `--force`, aborts before deleting anything when `sp_sync_data_to_elasticsearch` returns 0 rows, exits 1 on failure.
+- **Deploy note:** existing indexes keep their old mapping until `php artisan elasticsearch:import --force` runs once.
+- Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
+- Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.

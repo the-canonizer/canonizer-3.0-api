@@ -29,5 +29,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind('PushNotification', PushNotification::class);
         $this->app->bind('GetPushNotificationToSupporter', GetPushNotificationToSupporter::class);
         $this->app->bind(ResponseInterface::class, ResponseBuilder::class);
+        $this->app->bind(\App\Services\Search\ElasticIndexGateway::class, \App\Services\Search\ElasticClientGateway::class);
     }
 }

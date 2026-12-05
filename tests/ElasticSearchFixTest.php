@@ -143,6 +143,8 @@ class ElasticSearchFixTest extends TestCase
             class_exists(\App\Console\Commands\AddExsistingDataToElasticSearch::class),
             'AddExsistingDataToElasticSearch command should exist'
         );
+        $command = $this->app->make(\App\Console\Commands\AddExsistingDataToElasticSearch::class);
+        $this->assertTrue($command->getDefinition()->hasOption('force'), 'elasticsearch:import should define --force');
     }
 
     /**

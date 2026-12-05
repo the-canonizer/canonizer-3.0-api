@@ -1,12 +1,13 @@
 <?php
 
 namespace App\Helpers;
+use App\Services\Search\ElasticIndexDefinition;
 use Elastic\Elasticsearch\ClientBuilder;
 
 class ElasticSearch
 {
     public $elasticsearchClient;
-    public  static $indexName = 'canonizer_elastic_search';
+    public  static $indexName = ElasticIndexDefinition::NAME;
     private static $indexChecked = false;
 
     public function __construct()
@@ -39,63 +40,7 @@ class ElasticSearch
             $exists = is_bool($response) ? $response : $response->asBool();
             if (!$exists) {
                 \Log::info("ElasticSearch index '" . self::$indexName . "' not found. Creating...");
-                $mapping = [
-                    'index' => self::$indexName,
-                    'body'  => [
-                        'settings' => [
-                            'analysis' => [
-                                'tokenizer' => [
-                                    'my_tokenizer' => [
-                                        'type' => 'whitespace'
-                                    ]
-                                ],
-                                'char_filter' => [
-                                    'replace_special_chars' => [
-                                        'type'        => 'pattern_replace',
-                                        'pattern'     => '[^\\p{L}\\p{N}#@$\\(\\)]+',
-                                        'replacement' => ' '
-                                    ]
-                                ],
-                                'analyzer' => [
-                                    'my_analyzer' => [
-                                        'type'        => 'custom',
-                                        'tokenizer'   => 'my_tokenizer',
-                                        'char_filter' => ['replace_special_chars'],
-                                        'filter'      => ['lowercase']
-                                    ]
-                                ]
-                            ]
-                        ],
-                        'mappings' => [
-                            'properties' => [
-                                'id'             => ['type' => 'keyword'],
-                                'is_live'        => ['type' => 'boolean'],
-                                'is_archive'     => ['type' => 'boolean'],
-                                'type'           => ['type' => 'keyword'],
-                                'type_value'     => [
-                                    'type'     => 'text',
-                                    'analyzer' => 'my_analyzer',
-                                    'fields'   => [
-                                        'keyword' => [
-                                            'type'         => 'keyword',
-                                            'ignore_above' => 256
-                                        ]
-                                    ]
-                                ],
-                                'record_id'      => ['type' => 'integer'],
-                                'topic_num'      => ['type' => 'integer'],
-                                'camp_num'       => ['type' => 'integer'],
-                                'statement_num'  => ['type' => 'integer'],
-                                'nick_name_id'   => ['type' => 'integer'],
-                                'go_live_time'   => ['type' => 'long'],
-                                'namespace'      => ['type' => 'keyword'],
-                                'link'           => ['type' => 'keyword'],
-                                'support_count'  => ['type' => 'double'],
-                                'breadcrumb_data' => ['type' => 'text'],
-                            ]
-                        ]
-                    ]
-                ];
+                $mapping = ElasticIndexDefinition::create();
                 $elasticsearch->indices()->create($mapping);
                 \Log::info("ElasticSearch index '" . self::$indexName . "' created successfully.");
             }
