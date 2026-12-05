@@ -1,0 +1,844 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Canonizer API – v1 tree/topic/timeline",
+        "description": "Tree, topic and timeline endpoints. Store routes accept either the service X-Api-Token or a Passport bearer token.",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "/api"
+        }
+    ],
+    "paths": {
+        "/v1/timeline/store": {
+            "post": {
+                "tags": [
+                    "Timeline"
+                ],
+                "summary": "Recompute and store a topic timeline (TimelineController::store)",
+                "operationId": "v1TimelineStore",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "topic_num",
+                                    "algorithm"
+                                ],
+                                "properties": {
+                                    "topic_num": {
+                                        "type": "integer",
+                                        "example": 88
+                                    },
+                                    "algorithm": {
+                                        "type": "string",
+                                        "example": "blind_popularity"
+                                    },
+                                    "asofdate": {
+                                        "description": "Unix timestamp of the event",
+                                        "type": "integer"
+                                    },
+                                    "update_all": {
+                                        "type": "integer",
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    },
+                                    "message": {
+                                        "type": "string"
+                                    },
+                                    "type": {
+                                        "type": "string"
+                                    },
+                                    "id": {
+                                        "type": "integer"
+                                    },
+                                    "old_parent_id": {
+                                        "type": "integer"
+                                    },
+                                    "new_parent_id": {
+                                        "type": "integer"
+                                    },
+                                    "url": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/V1Timeline"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/V1Unauthorized"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1LaravelValidationError"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/V1ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "serviceApiToken": []
+                    },
+                    {
+                        "passportBearer": []
+                    }
+                ]
+            }
+        },
+        "/v1/timeline/get": {
+            "post": {
+                "tags": [
+                    "Timeline"
+                ],
+                "summary": "Get a topic timeline, computing it when missing (TimelineController::find)",
+                "operationId": "v1TimelineGet",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "topic_num",
+                                    "algorithm"
+                                ],
+                                "properties": {
+                                    "topic_num": {
+                                        "type": "integer",
+                                        "example": 88
+                                    },
+                                    "algorithm": {
+                                        "type": "string",
+                                        "example": "blind_popularity"
+                                    },
+                                    "update_all": {
+                                        "type": "integer",
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/V1Timeline"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1LaravelValidationError"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/V1ServerError"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/timeline/all": {
+            "get": {
+                "tags": [
+                    "Timeline"
+                ],
+                "summary": "Recompute every topic timeline (runs timeline:all synchronously). Public and expensive.",
+                "operationId": "v1TimelineAll",
+                "responses": {
+                    "200": {
+                        "description": "Done",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1Message"
+                                },
+                                "example": {
+                                    "message": "All topic timelines generated successfully."
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/topic/getAll": {
+            "post": {
+                "tags": [
+                    "Topic"
+                ],
+                "summary": "Paginated topic list with scores (TopicController::getAll)",
+                "operationId": "v1TopicGetAll",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "page_number",
+                                    "page_size",
+                                    "asofdate",
+                                    "algorithm",
+                                    "asof"
+                                ],
+                                "properties": {
+                                    "page_number": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "page_size": {
+                                        "type": "integer",
+                                        "example": 20
+                                    },
+                                    "namespace_id": {
+                                        "type": "integer",
+                                        "example": 1,
+                                        "nullable": true
+                                    },
+                                    "asofdate": {
+                                        "description": "Unix timestamp",
+                                        "type": "number",
+                                        "example": 1700000000
+                                    },
+                                    "algorithm": {
+                                        "type": "string",
+                                        "example": "blind_popularity"
+                                    },
+                                    "asof": {
+                                        "type": "string",
+                                        "example": "default"
+                                    },
+                                    "search": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "page": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "topic_tags": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "exclude_bots": {
+                                        "description": "Scores without bot support",
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "TopicResource; status_code 404 \"No data found\" when empty",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer",
+                                            "example": 200
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Success"
+                                        },
+                                        "error": {
+                                            "example": null,
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "topic": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "total_count": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "type": "object",
+                                            "nullable": true
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1LaravelValidationError"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/V1ServerError"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/tree/store": {
+            "post": {
+                "tags": [
+                    "Tree"
+                ],
+                "summary": "Recompute and store a topic tree (TreeController::store)",
+                "operationId": "v1TreeStore",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "topic_num",
+                                    "asofdate",
+                                    "algorithm"
+                                ],
+                                "properties": {
+                                    "topic_num": {
+                                        "description": "Must exist in topic.topic_num",
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "example": 88
+                                    },
+                                    "asofdate": {
+                                        "description": "Unix timestamp",
+                                        "type": "number",
+                                        "example": 1700000000
+                                    },
+                                    "algorithm": {
+                                        "type": "string",
+                                        "example": "blind_popularity"
+                                    },
+                                    "update_all": {
+                                        "type": "integer",
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    },
+                                    "model_id": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "model_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "topic",
+                                            "camp",
+                                            "statement"
+                                        ],
+                                        "nullable": true
+                                    },
+                                    "job_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "live-time-job"
+                                        ],
+                                        "nullable": true
+                                    },
+                                    "event_type": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "pre_LiveId": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "camp_num": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "exclude_bots": {
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "TreeResource: 200 \"Success\", 404 \"Tree not found\" or 401 \"Unauthorized\" in status_code",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1Envelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/V1Unauthorized"
+                    },
+                    "404": {
+                        "description": "Topic not found (validation)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1TreeValidationError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1TreeValidationError"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/V1ServerError"
+                    }
+                },
+                "security": [
+                    {
+                        "serviceApiToken": []
+                    },
+                    {
+                        "passportBearer": []
+                    }
+                ]
+            }
+        },
+        "/v1/tree/remove-sandbox-tree": {
+            "post": {
+                "tags": [
+                    "Tree"
+                ],
+                "summary": "Remove cached trees for the given topics (TopicController::removeCacheSpecificTopics)",
+                "operationId": "v1TreeRemoveSandbox",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "topic_numbers"
+                                ],
+                                "properties": {
+                                    "topic_numbers": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "example": [
+                                            88
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Tree and Timeline cache removed for requested topics",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer",
+                                            "example": 200
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/V1Unauthorized"
+                    },
+                    "404": {
+                        "description": "Nothing to remove; same {status_code, message} body"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1LaravelValidationError"
+                    },
+                    "500": {
+                        "description": "Removal failed; same {status_code, message} body"
+                    }
+                },
+                "security": [
+                    {
+                        "serviceApiToken": []
+                    },
+                    {
+                        "passportBearer": []
+                    }
+                ]
+            }
+        },
+        "/v1/tree/get": {
+            "post": {
+                "tags": [
+                    "Tree"
+                ],
+                "summary": "Get a topic tree from MongoDB, computing it when missing (TreeController::find)",
+                "operationId": "v1TreeGet",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "topic_num",
+                                    "asofdate",
+                                    "algorithm"
+                                ],
+                                "properties": {
+                                    "topic_num": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "example": 88
+                                    },
+                                    "asofdate": {
+                                        "description": "Unix timestamp",
+                                        "type": "number",
+                                        "example": 1700000000
+                                    },
+                                    "algorithm": {
+                                        "type": "string",
+                                        "example": "blind_popularity"
+                                    },
+                                    "asOf": {
+                                        "description": "\"default\" or \"review\" use the current time; any other value uses asofdate",
+                                        "type": "string",
+                                        "example": "default"
+                                    },
+                                    "update_all": {
+                                        "type": "integer",
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    },
+                                    "camp_num": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "fetch_topic_history": {
+                                        "type": "integer",
+                                        "enum": [
+                                            0,
+                                            1
+                                        ]
+                                    },
+                                    "current_user": {
+                                        "description": "Email of the viewing user; marks their own support",
+                                        "type": "string",
+                                        "example": "user@example.com",
+                                        "nullable": true
+                                    },
+                                    "exclude_bots": {
+                                        "description": "Scores without bot support",
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "TreeResource: data is a list with one tree keyed by camp number; status_code 404 \"Tree not found\" when empty",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1Envelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Topic not found (validation)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1TreeValidationError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/V1TreeValidationError"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/V1ServerError"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/v1/tree/all": {
+            "get": {
+                "tags": [
+                    "Tree"
+                ],
+                "summary": "Recompute every topic tree (runs tree:all synchronously). Public and expensive.",
+                "operationId": "v1TreeAll",
+                "responses": {
+                    "200": {
+                        "description": "Done",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/V1Message"
+                                },
+                                "example": {
+                                    "message": "All topic trees generated successfully."
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "V1Envelope": {
+                "properties": {
+                    "status_code": {
+                        "description": "OpenAPI root for the v1 tree/topic/timeline routes (merged from canonizer-service).\n\nWritten with PHP 8 attributes: docblock @OA annotations need doctrine/annotations, which is not installed.\nRegenerate the published file with:\n  php vendor/bin/openapi app/Swagger/V1 -o public/canonizer_service.json\ntests/OpenApiV1SpecTest.php fails when the published file is stale.",
+                        "type": "integer",
+                        "example": 200
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "Success"
+                    },
+                    "data": {
+                        "nullable": true
+                    },
+                    "error": {
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "V1Message": {
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "V1Exception": {
+                "description": "UtilHelper::exceptionResponse",
+                "properties": {
+                    "error_code": {
+                        "type": "integer"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "example": null,
+                        "nullable": true
+                    },
+                    "error": {
+                        "properties": {
+                            "message": {
+                                "type": "string"
+                            },
+                            "errorTraced": {
+                                "type": "array",
+                                "items": {}
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "V1TreeValidationError": {
+                "description": "TreeStoreRequest::failedValidation (422, or 404 when the topic does not exist)",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "example": 422
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "The given data was invalid."
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "data": {
+                        "example": null,
+                        "nullable": true
+                    },
+                    "success": {
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object"
+            },
+            "V1LaravelValidationError": {
+                "description": "Default Laravel validation response",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "responses": {
+            "V1Timeline": {
+                "description": "TimelineResource: status_code 200 with data {topic_name, timeline[] sorted by as_of_date, ...}, or status_code 404 \"Topic Timeline not found\" with data []",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "properties": {
+                                "status_code": {
+                                    "type": "integer",
+                                    "example": 200
+                                },
+                                "code": {
+                                    "type": "integer",
+                                    "example": 200
+                                },
+                                "success": {
+                                    "type": "boolean",
+                                    "example": true
+                                },
+                                "message": {
+                                    "type": "string",
+                                    "example": "Success"
+                                },
+                                "error": {
+                                    "example": null,
+                                    "nullable": true
+                                },
+                                "data": {
+                                    "properties": {
+                                        "topic_name": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "timeline": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                }
+            },
+            "V1Unauthorized": {
+                "description": "Neither a valid X-Api-Token nor a Passport token",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/V1Message"
+                        },
+                        "example": {
+                            "message": "Unauthenticated."
+                        }
+                    }
+                }
+            },
+            "V1ServerError": {
+                "description": "Unhandled exception",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/V1Exception"
+                        }
+                    }
+                }
+            },
+            "V1TreeValidationError": {
+                "description": "Validation failed",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/V1TreeValidationError"
+                        }
+                    }
+                }
+            },
+            "V1LaravelValidationError": {
+                "description": "Validation failed",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/V1LaravelValidationError"
+                        }
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "serviceApiToken": {
+                "type": "apiKey",
+                "description": "Shared service token (config services.canonizer.api_token). Rejected when the token is not configured.",
+                "name": "X-Api-Token",
+                "in": "header"
+            },
+            "passportBearer": {
+                "type": "http",
+                "description": "Laravel Passport access token.",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Tree"
+        },
+        {
+            "name": "Topic"
+        },
+        {
+            "name": "Timeline"
+        }
+    ]
+}
