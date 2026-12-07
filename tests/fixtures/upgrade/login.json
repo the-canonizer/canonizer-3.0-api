@@ -1,0 +1,28 @@
+{
+    "data": {
+        "auth": {
+            "access_token": "string",
+            "expires_in": "int",
+            "refresh_token": "string",
+            "token_type": "string"
+        },
+        "user": {
+            "birthday": "null",
+            "default_algo": "string",
+            "email": "string",
+            "first_name": "string",
+            "id": "int",
+            "is_admin": "null",
+            "join_time": "int",
+            "last_name": "string",
+            "middle_name": "string",
+            "mobile_verified": "int",
+            "phone_number": "string",
+            "private_flags": "null",
+            "profile_picture": "null"
+        }
+    },
+    "error": "null",
+    "message": "string",
+    "status_code": "int"
+}

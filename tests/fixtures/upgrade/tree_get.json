@@ -1,0 +1,36 @@
+{
+    "data": {
+        "__list__": {
+            "1": {
+                "camp_id": "int",
+                "camp_name": "string",
+                "camp_views": "int",
+                "children": "array:empty",
+                "collapsedTreeCampIds": {
+                    "__list__": "int"
+                },
+                "created_date": "int",
+                "direct_archive": "int",
+                "full_score": "int",
+                "is_archive": "int",
+                "is_disabled": "int",
+                "is_one_level": "int",
+                "is_valid_as_of_time": "bool",
+                "level": "int",
+                "link": "string",
+                "review_link": "string",
+                "review_title": "string",
+                "score": "int",
+                "submitter_nick_id": "int",
+                "subscribed_users": "array:empty",
+                "support_tree": "array:empty",
+                "title": "string",
+                "topic_id": "int",
+                "topic_tags": "array:empty"
+            }
+        }
+    },
+    "error": "null",
+    "message": "string",
+    "status_code": "int"
+}

@@ -1,0 +1,33 @@
+{
+    "data": {
+        "topic": {
+            "__list__": {
+                "algorithm_id": "string",
+                "as_of_date": "int",
+                "camp_views": "int",
+                "created_by_nick_id": "int",
+                "id": "string",
+                "namespace_id": "int",
+                "statement": "string",
+                "submitter_nick_id": "int",
+                "supporterData": "array:empty",
+                "tags": "array:empty",
+                "topic_full_score": "int",
+                "topic_id": "int",
+                "topic_name": "string",
+                "topic_score": "int",
+                "total_supporters_count": "int",
+                "tree_structure": {
+                    "__list__": {
+                        "review_title": "string",
+                        "support_tree": "array:empty"
+                    }
+                }
+            }
+        },
+        "total_count": "int"
+    },
+    "error": "null",
+    "message": "string",
+    "status_code": "int"
+}
