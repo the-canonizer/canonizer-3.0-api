@@ -221,7 +221,8 @@ class ProfileController extends Controller
 
         try{
             DB::beginTransaction();
-            $user->update($input) ;
+            // type and parent_user_id are never user-editable (no self-promotion to bot / attaching to another account).
+            $user->update($request->except(['type', 'parent_user_id'])) ;
             $userTags = $request->user_tags;
 
             if(isset($input['user_tags'])){
@@ -278,6 +279,10 @@ class ProfileController extends Controller
         $user->load('tags');
 
         unset($user->profile_picture_path);
+        $user->is_bot = $user->isBot();
+        $user->agents = $user->bots()->get(['id', 'first_name', 'last_name', 'email', 'is_active'])->makeHidden([])->map->only(['id', 'first_name', 'last_name', 'email', 'is_active'])->values();
+        $owner = $user->parent_user_id ? $user->owner()->first(['id', 'first_name', 'last_name']) : null;
+        $user->parent_user = $owner ? $owner->only(['id', 'first_name', 'last_name']) : null;
 
         try{
             $res = (object)[
@@ -561,6 +566,11 @@ class ProfileController extends Controller
 
                 $publicNickNames = Nickname::getAllNicknames($id, 0);
                 $userArray['nick_names'] = $publicNickNames;
+                // Client-token route: agents are listed without email.
+                $userArray['is_bot'] = $user->isBot();
+                $userArray['agents'] = $user->bots()->get(['id', 'first_name', 'last_name', 'is_active'])->map->only(['id', 'first_name', 'last_name', 'is_active'])->values()->all();
+                $owner = $user->parent_user_id ? $user->owner()->first(['id', 'first_name', 'last_name']) : null;
+                $userArray['parent_user'] = $owner ? $owner->only(['id', 'first_name', 'last_name']) : null;
 
                 $status = 200;
                 $message = trans('message.success.success');

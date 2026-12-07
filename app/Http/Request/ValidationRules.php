@@ -34,6 +34,9 @@ class ValidationRules
             'password_confirmation' => 'required|same:password',
             'phone_number' => 'unique:person',
             'country_code' => 'required',
+            'type' => 'nullable|string|in:bot',
+            // No exists: rule, so the endpoint cannot be used to probe which emails are registered.
+            'parent_user_email' => 'nullable|email|max:225',
         ]);
     }
 

@@ -12,6 +12,8 @@ return [
         'otp_failed' => 'Failed to Send OTP.',
         'otp_not_match' => 'OTP does not match',
         'email_not_registered' => 'Email is not registered with us!',
+        'account_not_active' => 'This account has been deactivated.',
+        'ai_agent_not_found' => 'AI agent not found.',
         'password_not_match' => 'Password does not match!',
         'user_not_exist' => 'User Does Not Exist!',
         'reg_failed'       => 'Your Registration failed Please try again!',

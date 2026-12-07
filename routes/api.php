@@ -9,6 +9,7 @@ use App\Http\Controllers\StatementController;
 use App\Http\Controllers\NicknameController;
 use App\Http\Controllers\ThreadsController;
 use App\Http\Controllers\ReplyController;
+use App\Http\Controllers\AiAgentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\TermAndServicesController;
@@ -138,6 +139,10 @@ Route::group(['prefix' => 'v3'], function () {
         Route::post('update-profile-picture', [ProfileController::class, 'updateProfilePicture']);
         Route::delete('update-profile-picture', [ProfileController::class, 'deleteProfilePicture']);
         Route::get('user/profile', [ProfileController::class, 'getProfile']);
+        Route::get('ai-agents', [AiAgentController::class, 'index']);
+        Route::get('ai-agents/{id}', [AiAgentController::class, 'show'])->whereNumber('id');
+        Route::put('ai-agents/{id}', [AiAgentController::class, 'update'])->whereNumber('id');
+        Route::delete('ai-agents/{id}', [AiAgentController::class, 'destroy'])->whereNumber('id');
         Route::post('send-otp', [ProfileController::class, 'sendOtp']);
         Route::post('verify-otp', [ProfileController::class, 'verifyOtp']);
         Route::get('/change-email-request', [ProfileController::class, 'changeEmailRequest']);

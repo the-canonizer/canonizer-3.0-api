@@ -41,4 +41,16 @@ return [
         // Root URL for tree/timeline links when the request has no Referer. Empty = relative links.
         'referer_url' => env('REFERER_URL', ''),
     ],
+    'recaptcha' => [
+        'verify_url' => env('RECAPTCHA_SITE_VERIFY_URL', 'https://www.google.com/recaptcha/api/siteverify'),
+        'secret' => env('RECAPTCHA_SECRET_KEY'),
+        // Reject registrations whose reCAPTCHA check fails. Only tests turn this off.
+        'enforce' => (bool) env('RECAPTCHA_ENFORCE', true),
+    ],
+
+    'passport' => [
+        // Password-grant client used for server-side token issuance. No fallback: blank means "not configured".
+        'password_client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
+        'password_client_secret' => env('PASSPORT_PASSWORD_CLIENT_SECRET'),
+    ],
 ];

@@ -14,6 +14,7 @@ use App\Jobs\WelcomeMail;
 use App\Models\SocialUser;
 use App\Events\SendOtpEvent;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Request\Validate;
 use App\Events\WelcomeMailEvent;
@@ -258,21 +259,25 @@ class UserController extends Controller
              return (new ErrorResource($validationErrors))->response()->setStatusCode(400);
         }
         try {
-            $postUrl = env('RECAPTCHA_SITE_VERIFY_URL');
+            $postUrl = config('services.recaptcha.verify_url');
             $payload = [
-                'secret' => env('RECAPTCHA_SECRET_KEY'),
+                'secret' => config('services.recaptcha.secret'),
                 'response' => $request->captcha_token,
                 'remoteip' => $request->ip()
             ];
             $validateRecaptcha = Util::httpPost($postUrl, $payload);
-            if (($validateRecaptcha->status_code != 200 || !$validateRecaptcha->data['success'] || $validateRecaptcha->data['score'] < 0.5) && !app()->environment('testing')) {
+            // Same check for humans and bots (type=bot gets no bypass).
+            $recaptchaFailed = $validateRecaptcha->status_code != 200
+                || empty($validateRecaptcha->data['success'])
+                || ($validateRecaptcha->data['score'] ?? 0) < 0.5;
+            if ($recaptchaFailed && config('services.recaptcha.enforce')) {
                 $status = 406;
                 $message = "The reCAPTCHA verification failed, please try again.";
                 if ($validateRecaptcha->status_code != 200) {
                     $message = "An error occurred during reCAPTCHA verification.";
-                } elseif (!$validateRecaptcha->data['success']) {
+                } elseif (empty($validateRecaptcha->data['success'])) {
                     $message = "The reCAPTCHA verification failed.";
-                } elseif ($validateRecaptcha->data['score'] < 0.5) {
+                } elseif (($validateRecaptcha->data['score'] ?? 0) < 0.5) {
                     $message = "The reCAPTCHA verification score is too low.";
                 }
                 return $this->resProvider->apiJsonResponse($status, $message, null, null);
@@ -291,7 +296,21 @@ class UserController extends Controller
                 "profile_picture_path" => $profile_picture_path
             ];
 
+            if ($request->input('type') === 'bot') {
+                $input['type'] = 'bot';
+            }
+
             $user = User::create($input);
+            if ($user && $user->isBot() && $request->filled('parent_user_email')) {
+                // Link only with the owner's consent: the owner must be logged in (their token sent with
+                // this request) and name their own email. Otherwise the bot stays unlinked. The response
+                // is the same either way so it reveals nothing about which accounts exist.
+                $owner = Auth::guard('api')->user();
+                if ($owner && !$owner->isBot() && strcasecmp($owner->email, $request->parent_user_email) === 0) {
+                    $user->parent_user_id = $owner->id;
+                    $user->save();
+                }
+            }
             if ($user) {
                 $nickname = $user->first_name . (empty($user->last_name) ? '' : '-') . $user->last_name;
                 $this->createNickname($user->id, $nickname);
@@ -415,6 +434,10 @@ class UserController extends Controller
                 $status = 400;
                 $message = trans('message.error.password_not_match');
                 return $this->resProvider->apiJsonResponse($status, $message, null, null);
+            }
+
+            if ($user->isBot() && (int) $user->is_active !== 1) {
+                return $this->resProvider->apiJsonResponse(403, trans('message.error.account_not_active'), null, null);
             }
 
             if ($user->status != 1) {

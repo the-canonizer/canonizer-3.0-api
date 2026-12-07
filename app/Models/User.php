@@ -121,6 +121,23 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         'password', 'remember_token', 'otp' , 'fcm_token'
     ];
 
+    /** Owner account of a bot (person.parent_user_id). Not mass assignable on purpose. */
+    public function owner()
+    {
+        return $this->belongsTo(User::class, 'parent_user_id');
+    }
+
+    /** Bot accounts owned by this user. */
+    public function bots()
+    {
+        return $this->hasMany(User::class, 'parent_user_id')->where('type', 'bot');
+    }
+
+    public function isBot(): bool
+    {
+        return $this->type === 'bot';
+    }
+
     public function getBirthdayAttribute($value)
     {
         if(!empty($value)){
