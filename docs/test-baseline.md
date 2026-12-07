@@ -149,3 +149,60 @@ Lock changes (29 packages, before → after):
 - `composer.lock` is still git-ignored (`.gitignore`), so this result is only repeatable with the same resolved versions. Committing the lock file waits on a person's decision.
 - `composer dump-autoload`: no psr-4 warnings (wiki_parser plugins/interfaces are loaded by `require_once` in `wikiParser.php` and are excluded from the classmap).
 - Not done in M16: input validation for the controllers without validators (blocked on 400 + `ErrorResource` vs 422); the shared test client secret in `resources/lang/en/testSample.php` (test fixture, used by several tests).
+
+## Final comparison (milestone 17)
+
+Run on 2026-12-07 at `1a29d05b` (Laravel 12, PHP 8.4), one process for the whole suite, with `.env.testing` (dedicated test MySQL) and MongoDB `canonizer_testing`:
+`php ./vendor/bin/phpunit --log-junit storage/logs/m17-junit.xml > storage/logs/m17-run.txt 2>&1` (both files are git-ignored logs).
+
+### 1. Totals
+
+| | Tests | Assertions | Failures | Errors | Files that abort |
+|---|---|---|---|---|---|
+| Baseline (`5fdd6f2b`, per file) | 353 | 530 | 11 | 0 | 2 |
+| Now (`1a29d05b`, one run) | 573 | 2839 | 0 | 0 | 0 |
+
+Result line: `OK (573 tests, 2839 assertions)`, time 04:50, memory 121.50 MB. The whole suite now runs in one process (the baseline needed one process per file).
+
+### 2. Baseline failures
+
+| Baseline item | Now | Fixed by |
+|---|---|---|
+| A. `EmbeddedCodeRrackingApiTest.php` aborts the suite (no namespace) | Fixed | `def63bdf` (namespace); renamed to `tests/EmbeddedCodeTrackingApiTest.php` in `094d991f` (psr-4) |
+| B. `StoreStatementApiTest` out of memory | Fixed | `def63bdf` (parent-camp cycle guard in `Helpers.php`, decision D-001) |
+| C. 6 × `GetAllTopicsApiTest`, 2 × `TreeGetApiTest`, 2 × `TimelineGetApiTest` (MongoDB unreachable) | Fixed (all 10) | `86a2aca8`: `phpunit.xml` forces `MONGODB_DB=canonizer_testing` (D-005), plus `TimelineController`/`CampService` fixes and a `TimelineGetApiTest` update; and a test MongoDB is now reachable locally. `GetAllTopicsApiTest` and `TreeGetApiTest` are unchanged since the baseline. |
+| D. `EditCampRecordApiTest::testEditCampApiResponseIsValid` (hard-coded `record_id` 224) | Passes now | Test file unchanged since the baseline. Not traced: most likely the row now exists in the shared test database (tests leave rows behind). Still data-dependent. |
+
+### 3. Regressions
+None. No test failed, so no test in a file that existed at `5fdd6f2b` fails now.
+
+### 4. New tests since the baseline (35 test files changed, +3014 lines)
+
+| Milestone | Commit | New test files |
+|---|---|---|
+| Full-suite fixes | `def63bdf` | HelpersParentCampCycleTest |
+| 2 | `1c59bd1b` | AlgorithmServiceCrashTest, CommandHistoriesMigrationTest, TimelineStoreArgumentMappingTest |
+| 3 | `dbdc5b0a` | CampTreeCorrectnessTest |
+| 4 | `f2211b63` | InProcessRecomputeJobsTest |
+| 5 | `6f8201b7` | ChangeLiveInProcessTest, ServiceCallTokenTest, V1StoreRouteAuthTest |
+| 6 | `b6423ad8` | CorsPolicyTest, EnvExampleCoverageTest |
+| 7 | `c6e60f54` | BotScoreExclusionTest |
+| 8 | `f485f49e` | OpenApiV1SpecTest |
+| 9 | `e6a35497` | ElasticImportCommandTest, ElasticIndexDefinitionTest |
+| 10 | `6a9d7908` | EditPageBreadCrumbTest |
+| 11 | `b221bb8f` | HealthApiTest |
+| 12 | `bb3173cc` | AiAgentApiTest |
+| 13 | `c44e2bc0` | PasskeyApiTest |
+| 14 | `71002f10`, `03e1acfb` | UpgradeContractSnapshotTest, FrameworkVersionTest |
+| 15 | `dcc488c4` | CacheModelRoundTripTest, ClientCredentialsRouteTest |
+| 16 | `094d991f`, `1a29d05b` | NoHardcodedSecretsTest, Psr4ComplianceTest, RouteAuthHardeningTest, RouteAuthInventoryTest, UserFactoryEmailUniquenessTest |
+
+### 5. Still open (not test failures)
+- M16 review, Important: the `auth.service` login-token fallback lets any signed-up user force changes live (`agreeToChangeForLiveJob`).
+- M16 review, Important: `NicknameController` imports `UpdateNickNameRequest` but the file is `UpdateNicknameRequest.php`; probably a 500 on case-sensitive (Linux) file systems. macOS tests cannot catch it.
+- M16 review, Important: any logged-in user can start `v1/tree/all`, `timeline/all`, `adding-specific-topic` full rebuilds.
+- M16 review, Important: M16 part 3 (input validation, 400 vs 422) not done; a client secret is still in `resources/lang/en/testSample.php`.
+- Laravel 13 upgrade blocked on Passport (M15); `composer.lock` is git-ignored, so audited versions are not pinned.
+- Milestone 4 part 3 (`deleteTopic`/`restoreTopic`, audit S3) blocked on merging `origin/development`.
+- Test data: the suite leaves rows in the test database (for example `ClientCredentialsRouteTest`); `EditCampRecordApiTest` depends on such data.
+- Only one full run was done; it was not repeated to check for flaky tests.

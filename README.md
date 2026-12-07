@@ -14,14 +14,14 @@
 
 <!-- Table of content -->
 # Objective
-This project is the unified API backend for Canonizer 3.0, migrated from Lumen to **Laravel 11** and updated for **PHP 8.4**. It consolidates the legacy `canonizer-service` (v1) and the original `canonizer-api` (v3) into a single, high-performance service that manages both MySQL (transactional data) and MongoDB (topic trees/timelines).
+This project is the unified API backend for Canonizer 3.0, migrated from Lumen to **Laravel 12** and updated for **PHP 8.4**. It consolidates the legacy `canonizer-service` (v1) and the original `canonizer-api` (v3) into a single, high-performance service that manages both MySQL (transactional data) and MongoDB (topic trees/timelines).
 
 <!-- About Project Section -->
 # About the Project
 A wiki system that solves the critical liabilities of Wikipedia. It solves petty "edit wars" by providing contributors the ability to create and join camps and present their views without having them immediately erased. It also provides ways to standardize definitions and vocabulary, especially important in new fields.
 
 ## Key Modernizations
-- **Framework**: Migrated from Lumen 8.x to Laravel 11.x.
+- **Framework**: Migrated from Lumen 8.x to Laravel 12.x. The move to Laravel 13 is blocked on Laravel Passport (see `docs/test-baseline.md`).
 - **PHP Support**: Fully compatible with PHP 8.4 (using `AllowDynamicProperties` and updated type-hinting).
 - **Consolidation**: Unified `v1` and `v3` route namespaces into a single application.
 - **Dual Database Support**: seamless integration between MySQL and MongoDB.
@@ -36,13 +36,44 @@ A wiki system that solves the critical liabilities of Wikipedia. It solves petty
 The application follows a Service-Oriented Architecture (SOA), providing RESTful APIs for the frontend. 
 - **MySQL**: Primary store for topics, camps, users, and support data.
 - **MongoDB**: Optimized store for hierarchical topic trees and timelines.
+- **Elasticsearch**: Search index (`elasticsearch:import`).
+- **Redis**: Cache and queue backend where configured (`REDIS_*`).
+
+### canonizer-service is retired
+The old Lumen `canonizer-service` (v1 tree/timeline API) was merged into this app (PRs #1386-#1399, #1410). The tree and timeline jobs, commit and agree-to-live now run in-process (milestones 4 and 5). Nothing reads `CS_APP_URL`, `CS_STORE_*` or `API_APP_URL` any more; do not set them. (`CS_CRON_DATE` is still read by `app/Helpers/UtilHelper.php:25`; it is a date, not a service URL.)
 
 Please follow the [link](https://drive.google.com/file/d/1ByCvgzlgwuKUcOMG_OAAb2eKnWCN-HXb/view?usp=share_link) for high level architecture and design.
 
 ## Application Queuing System
-Long-running jobs (MongoDB tree generation, Notifications) are handled via Laravel Queues.
-- **Caching**: Topic trees are pre-rendered and stored in MongoDB via the `tree:all` command.
-- **Notifications**: Email and Push notifications are dispatched via background jobs.
+Long-running jobs run on Laravel queues (`QUEUE_CONNECTION`, normally `database` or `redis`). Run one worker for the default queue plus one per named queue below; the queue names are whatever you set in these env keys.
+
+| Env key | What runs on it | Read at |
+|---|---|---|
+| (default) | everything dispatched without `onQueue` | `QUEUE_CONNECTION` |
+| `QUEUE_SERVICE_NAME` | tree jobs (`CanonizerService`), supporter mails | `app/Helpers/Util.php:293,315,404` |
+| `DELAY_QUEUE_SERVICE_NAME` | delayed tree jobs (go-live time) | `app/Helpers/Util.php:291` |
+| `EVENTLINE_QUEUE_SERVICE_NAME` | timeline jobs (`TimelineJob`) | `app/Helpers/Util.php:641,666` |
+| `NOTIFY_SUPPORTER_QUEUE`, `ACTIVITY_LOG_QUEUE`, `CACHE_QUEUE`, `TAG_TOPIC_QUEUE` | notifications, activity log, cache, topic tags | listed in `.env.example` |
+
+Example: `php artisan queue:work --queue="$QUEUE_SERVICE_NAME"` (repeat per key, under Supervisord).
+
+Notes:
+- These queues are read with `env()` in code, not from a config file. The only config entry is `services.canonizer.queue_name` (`QUEUE_NAME`, `config/services.php:40`), which `app/Http/Controllers/Api/v1/TreeController.php:67` uses to check for a pending tree job. Set it to the same value as `QUEUE_SERVICE_NAME`.
+- There is no camp-views queue: no `CAMP_VIEWS_*` key or view-count listener exists in `app/` (audit D15, Open).
+
+## Scheduled and cron commands
+The Laravel schedule (`bootstrap/app.php:22-25`) runs only `activitylogs:delete` (daily 00:01) and `tree:remove-non-latest` (daily). Run it with `* * * * * php artisan schedule:run`.
+
+These commands are **not in the Laravel schedule**. Run them from system cron (or by hand) as needed; this repo does not say whether production schedules them:
+
+| Command | What it does |
+|---|---|
+| `php artisan tree:all {asOfTime?}` | Rebuild every topic tree in MongoDB |
+| `php artisan timeline:all {topic_num?} {algorithm_id?}` | Rebuild timelines |
+| `php artisan tree:bot:all {asOfTime?} {--topic=*}` | Rebuild trees with AI-agent (bot) support excluded |
+| `php artisan elasticsearch:import [--force]` | Import into Elasticsearch. Cron-safe: takes a lock, skips when the index already has documents (use `--force` to rebuild), aborts on zero rows |
+
+Note: `app/Console/Kernel.php:43-46` still holds a Lumen-era `schedule()` method. Laravel 12 uses `bootstrap/app.php`; treat the Kernel one as stale.
 
 <!-- About Setup Section -->
 # Getting Started
@@ -52,6 +83,8 @@ Long-running jobs (MongoDB tree generation, Notifications) are handled via Larav
     - BCMath, Ctype, Fileinfo, JSON, Mbstring, OpenSSL, PDO, Tokenizer, XML, MongoDB extensions.
 - **MySQL >= 8.0**
 - **MongoDB >= 6.0**
+- **Elasticsearch** (search; the app logs and carries on if it is down)
+- **Redis** (optional; cache/queue backend)
 - **Git**
 - **Composer**
 
@@ -90,11 +123,17 @@ Long-running jobs (MongoDB tree generation, Notifications) are handled via Larav
     ```sh
     php artisan migrate
     ```
-6. **Populate Topic Trees (MongoDB)**:
+6. **Passport keys and clients**:
+    ```sh
+    php artisan passport:keys
+    php artisan db:seed --class=PassportClientSeeder
+    ```
+    The seeder (`database/seeders/PassportClientSeeder.php`) creates the password-grant client and the client-credentials client. Put their ids/secrets in `PASSPORT_PASSWORD_CLIENT_ID`, `PASSPORT_PASSWORD_CLIENT_SECRET` and `PASSPORT_CLIENT_CREDENTIALS_SECRET`.
+7. **Populate Topic Trees (MongoDB)**:
     ```sh
     php artisan tree:all
     ```
-7. **Populate Timelines (MongoDB)**:
+8. **Populate Timelines (MongoDB)**:
     ```sh
     php artisan timeline:all
     ```
@@ -109,7 +148,7 @@ Verification endpoint (local): `http://127.0.0.1:8000/api/v3/canonizer/api/get-v
 <!-- Verification Process -->
 - **Verification Output**:
     ```json
-    { "version": "Laravel 11.x (PHP 8.4.x)" }
+    { "version": "Laravel 12.x (PHP 8.4.x)" }
     ```
 
 ## Contribution
@@ -119,30 +158,37 @@ Verification endpoint (local): `http://127.0.0.1:8000/api/v3/canonizer/api/get-v
 4. **Push & PR**: Create a Pull Request on GitHub.
 
 ## Run Test Cases
-```sh
-php artisan test
-```
-Or for specific filters:
-```sh
-    php artisan test --filter=YourTestName
-    ```
-    
-### External Test Runner (Recommended)
-You can also run tests directly via PHPUnit for faster feedback:
-```sh
-php vendor/bin/phpunit tests/TreeGetApiTest.php
-php vendor/bin/phpunit tests/TimelineGetApiTest.php
-```
+Tests run against a **dedicated test database only**. Never point them at a real one.
 
-### Database for Testing
-If you encounter `Base table or view not found` during tests, ensure your testing database is created:
-```sql
-CREATE DATABASE canonizer_testing;
-```
-Then copy data from your main database if needed (simulating `canonizer3_mono`'s structure):
-```sh
-mysqldump -u root canonizer3_mono | mysql -u root canonizer_testing
-```
+1. Create an empty MySQL database for tests (for example `canonizer_testing`).
+2. Create a git-ignored `.env.testing` with that database's connection (`DB_HOST`, `DB_PORT`, `DB_TEST_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). `phpunit.xml` sets `DB_CONNECTION=mysql_testing` (`config/database.php:63`).
+3. `phpunit.xml` also sets `CACHE_STORE=array` and `MONGODB_DB=canonizer_testing`, so tests use their own MongoDB database (decision D-005). Elasticsearch is optional for tests.
+4. Run migrations against the test connection only: `php artisan migrate --env=testing --database=mysql_testing`.
+5. Run the suite:
+    ```sh
+    php vendor/bin/phpunit
+    php vendor/bin/phpunit tests/TreeGetApiTest.php
+    ```
+
+Do not copy data from a main database into the test database. The baseline and the final comparison are in `docs/test-baseline.md`.
+
+## Environment variables (names only; see `.env.example`)
+| Area | Keys |
+|---|---|
+| App | `APP_NAME` `APP_ENV` `APP_KEY` `APP_DEBUG` `APP_URL` `APP_URL_FRONT_END` `APP_TIMEZONE` `LOG_CHANNEL` `LOG_SLACK_WEBHOOK_URL` `REFERER_URL` |
+| MySQL | `DB_CONNECTION` `DB_HOST` `DB_PORT` `DB_DATABASE` `DB_USERNAME` `DB_PASSWORD` (`DB_TEST_DATABASE` for tests) |
+| MongoDB | `MONGODB_DSN` `MONGODB_DB` (read in `config/database.php:59-60`; not yet in `.env.example`) |
+| Elasticsearch | `ELASTICSEARCH_HOSTS` `ELASTICSEARCH_BASIC_AUTH_USERNAME` `ELASTICSEARCH_BASIC_AUTH_PASSWORD` |
+| Redis / cache | `REDIS_HOST` `REDIS_PASSWORD` `REDIS_PORT` `CACHE_STORE` `CACHE_PREFIX` `CACHE_TIMEOUT_IN_SECONDS` `SESSION_DRIVER` `BROADCAST_CONNECTION` |
+| Queues | `QUEUE_CONNECTION` `QUEUE_NAME` `QUEUE_SERVICE_NAME` `DELAY_QUEUE_SERVICE_NAME` `EVENTLINE_QUEUE_SERVICE_NAME` `NOTIFY_SUPPORTER_QUEUE` `ACTIVITY_LOG_QUEUE` `CACHE_QUEUE` `TAG_TOPIC_QUEUE` `COMMIT_TIME_DELAY_IN_SECONDS` `LIVE_TIME_DELAY_IN_SECONDS` |
+| Passport and auth | `PASSPORT_MASTER_PASSWORD` `PASSPORT_PASSWORD_CLIENT_ID` `PASSPORT_PASSWORD_CLIENT_SECRET` `PASSPORT_CLIENT_CREDENTIALS_SECRET` `PASSPORT_BYPASS_CLIENT_CREDENTIALS` (honoured only when `APP_ENV=testing`); social login `GOOGLE_*` `TWITTER_*` `FACEBOOK_*` `GITHUB_*` `LINKEDIN_*` |
+| Service token | `API_TOKEN` (`X-Api-Token` on the v1 store routes; empty rejects all) |
+| CORS | `ACCESS_CONTROL_ALLOW_ORIGIN` `ACCESS_CONTROL_ALLOW_ORIGIN_SPECIFIC` |
+| Mail / notify | `MAIL_*` `EMAIL_DOMAIN_URL` `EMAILS_FOR_NOTIFY_ADMINISTRATOR` `ADMIN_BCC` `FCM_PROJECT_ID` |
+| reCAPTCHA | `RECAPTCHA_SITE_VERIFY_URL` `RECAPTCHA_SECRET_KEY` `RECAPTCHA_ENFORCE` |
+| WebAuthn (passkeys) | `WEBAUTHN_RP_ID` `WEBAUTHN_RP_NAME` `WEBAUTHN_ORIGIN` |
+| Storage | `AWS_*` `EXISTING_FILE_PATH` `SHORT_CODE_BASE_PATH` |
+| Other | `ETHER_URL` `ETHER_KEY` (ether algorithm) `API_OPEN_AI` `CS_CRON_DATE` |
 
 ## Help
 1. **Clear Config/Cache**:
