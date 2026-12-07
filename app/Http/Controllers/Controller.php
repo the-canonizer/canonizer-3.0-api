@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\Authentication\UserResource;
+use App\Http\Resources\ErrorResource;
+
 use App\Helpers\ResponseInterface;
 use AllowDynamicProperties;
 use Illuminate\Routing\Controller as BaseController;
@@ -33,5 +36,20 @@ abstract class Controller extends BaseController
             return null;
         }
         return ['client_id' => (string) $id, 'client_secret' => (string) $secret];
+    }
+
+    /** Shared {auth, user} token payload for password, OTP and passkey login. */
+    protected function getTokenResponse($generateToken, $user)
+    {
+        if ($generateToken->status_code == 200) {
+            $data = [
+                "auth" => $generateToken->data,
+                "user" => new UserResource($user),
+            ];
+            $status = 200;
+            $message = trans('message.success.success');
+            return $this->resProvider->apiJsonResponse($status, $message, $data, null);
+        }
+        return (new ErrorResource($generateToken))->response()->setStatusCode($generateToken->status_code);
     }
 }

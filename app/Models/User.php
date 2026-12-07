@@ -228,6 +228,11 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         return Hash::check($password, $owerridedPassword);
     }
 
+    public function passkeys()
+    {
+        return $this->hasMany(UserPasskey::class, 'user_id', 'id');
+    }
+
     public function tags() {
         return $this->hasMany(UserTag::class, 'user_id', 'id');
     }

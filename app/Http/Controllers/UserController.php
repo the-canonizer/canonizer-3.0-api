@@ -1629,20 +1629,6 @@ class UserController extends Controller
         }
     }
 
-    protected function getTokenResponse($generateToken, $user)
-    {
-        if ($generateToken->status_code == 200) {
-            $data = [
-                "auth" => $generateToken->data,
-                "user" => new UserResource($user),
-            ];
-            $status = 200;
-            $message = trans('message.success.success');
-            return $this->resProvider->apiJsonResponse($status, $message, $data, null);
-        }
-        return (new ErrorResource($generateToken))->response()->setStatusCode($generateToken->status_code);
-    }
-
     /**
      * @OA\Post(
      *     path="/user/post-verify-email",

@@ -31,6 +31,7 @@ use App\Http\Controllers\ImageController;
 use App\Http\Controllers\AdsController;
 use App\Http\Controllers\SitemapXmlController;
 use App\Http\Controllers\CampRestrictionController;
+use App\Http\Controllers\PasskeyController;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,6 +63,8 @@ Route::group(['prefix' => 'v3'], function () {
     Route::post('/meta-tags', [MetaTagController::class, 'getMetaTags']);
     Route::post('/gravatar', [ProfileController::class, 'getGravatar']);
     Route::post('/user/login', [UserController::class, 'loginUser']);
+    Route::post('/auth/passkey/login-options', [PasskeyController::class, 'loginOptions'])->middleware('throttle:30,1');
+    Route::post('/auth/passkey/login-verify', [PasskeyController::class, 'loginVerify'])->middleware('throttle:30,1');
     Route::post('/register', [UserController::class, 'createUser']);
 
     // Client/Xss Middleware group
@@ -125,6 +128,10 @@ Route::group(['prefix' => 'v3'], function () {
 
     // Auth Middleware group
     Route::group(['middleware' => 'auth:api'], function () {
+        Route::post('/auth/passkey/register-options', [PasskeyController::class, 'registerOptions']);
+        Route::post('/auth/passkey/register-verify', [PasskeyController::class, 'registerVerify']);
+        Route::get('/auth/passkeys', [PasskeyController::class, 'index']);
+        Route::delete('/auth/passkeys/{id}', [PasskeyController::class, 'destroy'])->whereNumber('id');
         Route::post('/create/user/tags', [TagController::class, 'createUserTags']);
         Route::post('get-activity-log', [ActivityController::class, 'getActivityLog']);
         
