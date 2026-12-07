@@ -40,19 +40,19 @@ class V1StoreRouteAuthTest extends TestCase
         return ['topic_num' => 999999601, 'asofdate' => 1700000000, 'algorithm' => 'blind_popularity'];
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_no_credentials_401(string $uri): void
     {
         $this->json('POST', $uri, $this->body())->assertStatus(401);
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_wrong_token_401(string $uri): void
     {
         $this->withHeaders(['X-Api-Token' => 'nope'])->json('POST', $uri, $this->body())->assertStatus(401);
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_empty_config_rejects_any_token(string $uri): void
     {
         config(['services.canonizer.api_token' => '']);
@@ -60,14 +60,14 @@ class V1StoreRouteAuthTest extends TestCase
         $this->withHeaders(['X-Api-Token' => 'anything'])->json('POST', $uri, $this->body())->assertStatus(401);
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_passport_token_passes(string $uri): void
     {
         Passport::actingAs(User::factory()->make(['id' => 1, 'status' => 1]));
         $this->assertNotSame(401, $this->json('POST', $uri, $this->body())->status());
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_correct_token_passes(string $uri): void
     {
         $this->withHeaders(['X-Api-Token' => 'secret-token'])->json('POST', $uri, $this->body());

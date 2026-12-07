@@ -20,21 +20,21 @@ class ServiceCallTokenTest extends TestCase
         ];
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_empty_token_rejects_service_call(string $uri, array $body): void
     {
         config(['services.canonizer.api_token' => '']);
         $this->assertSame(401, $this->postAs($uri, $body, 'Bearer: ')->json('status_code'));
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_wrong_token_rejects(string $uri, array $body): void
     {
         config(['services.canonizer.api_token' => 'right']);
         $this->assertSame(401, $this->postAs($uri, $body, 'Bearer: wrong')->json('status_code'));
     }
 
-    /** @dataProvider routes */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
     public function test_correct_token_passes_auth(string $uri, array $body): void
     {
         config(['services.canonizer.api_token' => 'right']);

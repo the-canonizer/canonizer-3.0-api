@@ -100,3 +100,46 @@ Other violations from the same report:
 - `.env.testing` has no `MONGODB_DSN`/`MONGODB_DB`, so Mongo-backed tests fall back to `mongodb://localhost:27017/canonizer` (`config/database.php:59-60`). On this machine that instance holds dev data, which is why these runs sent Mongo to a closed port. Expect the 10 cause C tests to pass, and to write to Mongo, when a Mongo is reachable.
 - Elasticsearch: nothing listens on `localhost:9200`. ES errors are logged and handled, and no test fails because of them.
 - Running the suite needs more than 512M, or the `StoreStatementApiTest` leak fixed, before a single `phpunit` run can finish.
+
+## Laravel 12 upgrade (milestone 14)
+
+- `composer.json`: `laravel/framework ^11.0 → ^12.0`, `nunomaduro/collision ^8.1 → ^8.6` (v8.5.0 conflicted with framework >=12), `phpunit/phpunit ^10.5 → ^11.5.3`. Other first-party packages (Passport 12.4.3, laravel-mongodb 5.8.2, activitylog, ignition, socialite, tinker, sail, pint) already allowed Laravel 12 and were not bumped.
+- Upgrade-guide breaking changes checked (Carbon 3, UUIDv7 `HasUuids`, container default values, `image` rule SVG, `local` disk root, `mergeIfMissing`, Concurrency, `Schema::getTables`, password-reset expiry): none apply to this code, so no application code changed.
+- Tests: doc-comment `@dataProvider` replaced with `#[DataProvider]` attributes in `tests/V1StoreRouteAuthTest.php` and `tests/ServiceCallTokenTest.php`. `phpunit.xml` unchanged (PHPUnit 11 raised no config warning).
+- Guards: `tests/UpgradeContractSnapshotTest.php` (login, `tree/get`, `topic/getAll` key/type snapshots, fixtures in `tests/fixtures/upgrade/`, written on Laravel 11 in `71002f10`; regenerate only with `UPDATE_UPGRADE_SNAPSHOTS=1`) and `tests/FrameworkVersionTest.php` (failed on 11.57.2 before the bump).
+- Result: `php artisan about` reports Laravel 12.75.0. Full suite 547 tests, 2536 assertions, 0 failures, 0 warnings (543 at milestone 13 + 4 new).
+- `composer audit --locked`: no security vulnerability advisories found (Laravel 11 advisories are gone).
+
+Lock changes (29 packages, before → after):
+
+| Package | Laravel 11 | Laravel 12 |
+|---|---|---|
+| guzzlehttp/guzzle | 7.17.2 | 7.17.4 |
+| guzzlehttp/psr7 | 2.13.6 | 2.13.7 |
+| laravel/framework | v11.57.2 | v12.75.0 |
+| nunomaduro/collision | v8.5.0 | v8.9.6 |
+| phpunit/php-code-coverage | 10.1.16 | 11.0.12 |
+| phpunit/php-file-iterator | 4.1.0 | 5.1.1 |
+| phpunit/php-invoker | 4.0.0 | 5.0.1 |
+| phpunit/php-text-template | 3.0.1 | 4.0.1 |
+| phpunit/php-timer | 6.0.0 | 7.0.1 |
+| phpunit/phpunit | 10.5.67 | 11.5.58 |
+| sebastian/cli-parser | 2.0.1 | 3.0.2 |
+| sebastian/code-unit | 2.0.0 | 3.0.3 |
+| sebastian/code-unit-reverse-lookup | 3.0.0 | 4.0.1 |
+| sebastian/comparator | 5.0.5 | 6.3.3 |
+| sebastian/complexity | 3.2.0 | 4.0.1 |
+| sebastian/diff | 5.1.1 | 6.0.2 |
+| sebastian/environment | 6.1.0 | 7.2.1 |
+| sebastian/exporter | 5.1.4 | 6.3.2 |
+| sebastian/global-state | 6.0.2 | 7.0.2 |
+| sebastian/lines-of-code | 2.0.2 | 3.0.1 |
+| sebastian/object-enumerator | 5.0.0 | 6.0.1 |
+| sebastian/object-reflector | 3.0.0 | 4.0.1 |
+| sebastian/recursion-context | 5.0.2 | 6.0.3 |
+| sebastian/type | 4.0.0 | 5.1.3 |
+| sebastian/version | 4.0.1 | 5.0.2 |
+| staabm/side-effects-detector | — | 1.0.5 |
+| symfony/polyfill-intl-grapheme | v1.43.3 | v1.44.1 |
+| symfony/polyfill-mbstring | v1.43.3 | v1.44.1 |
+| symfony/polyfill-php83 | v1.43.0 | v1.44.1 |
