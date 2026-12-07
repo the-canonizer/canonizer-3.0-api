@@ -30,7 +30,7 @@ class CheckClientCredentialsMiddleware extends CheckCredentials
             new Psr17Factory
         ))->createRequest($request);
 
-        if (env('PASSPORT_BYPASS_CLIENT_CREDENTIALS', false)) {
+        if (config('services.passport.bypass_client_credentials') && app()->environment('testing')) {
             return $next($request);
         }
         try {

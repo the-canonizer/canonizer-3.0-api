@@ -40,7 +40,11 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
-        }
+        },
+        "exclude-from-classmap": [
+            "app/Library/wiki_parser/plugins/",
+            "app/Library/wiki_parser/interface/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

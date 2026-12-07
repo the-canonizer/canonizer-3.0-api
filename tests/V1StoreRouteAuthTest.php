@@ -78,7 +78,8 @@ class V1StoreRouteAuthTest extends TestCase
     {
         foreach (['api/v1/tree/all', 'api/v1/timeline/all'] as $uri) {
             $route = Route::getRoutes()->match(\Illuminate\Http\Request::create('/' . $uri, 'GET'));
-            $this->assertSame(['api'], $route->gatherMiddleware(), $uri);
+            // M16: regeneration routes now need the service token or a Passport token.
+            $this->assertSame(['api', 'auth.service'], $route->gatherMiddleware(), $uri);
         }
     }
 }

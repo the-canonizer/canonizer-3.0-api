@@ -9,7 +9,7 @@ use App\Models\MetaTag;
 use App\Models\Topic;
 use App\Models\Camp;
 
-class GetMetaTagsTest extends TestCase
+class MetaTagsTest extends TestCase
 {
     use DatabaseTransactions;
 

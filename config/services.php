@@ -52,5 +52,9 @@ return [
         // Password-grant client used for server-side token issuance. No fallback: blank means "not configured".
         'password_client_id' => env('PASSPORT_PASSWORD_CLIENT_ID'),
         'password_client_secret' => env('PASSPORT_PASSWORD_CLIENT_SECRET'),
+        // Client-credentials client secret used by PassportClientSeeder (id 6).
+        'client_credentials_secret' => env('PASSPORT_CLIENT_CREDENTIALS_SECRET'),
+        // Test-only switch: skips the client-credentials check. Honoured only when APP_ENV=testing.
+        'bypass_client_credentials' => (bool) env('PASSPORT_BYPASS_CLIENT_CREDENTIALS', false),
     ],
 ];

@@ -57,7 +57,7 @@ Route::group(['prefix' => 'v3'], function () {
     
     // Public routes
     Route::post('/client-token', [UserController::class, 'clientToken']);
-    Route::post('/embedded-code-tracking', [EmbeddedCodeController::class, 'createEmbeddedCodeTracking']);
+    Route::post('/embedded-code-tracking', [EmbeddedCodeController::class, 'createEmbeddedCodeTracking'])->middleware('throttle:60,1');
     Route::get('/search', [SearchController::class, 'getSearchResults']);
     Route::post('/search-filter', [SearchController::class, 'advanceSearchFilter']);
     Route::post('/meta-tags', [MetaTagController::class, 'getMetaTags']);
@@ -242,7 +242,7 @@ Route::group(['prefix' => 'v3'], function () {
     Route::get('/global-search-uploaded-files', [UploadController::class, 'getGlobalSearchUploadedFiles']);
     Route::post('/sitemaps', [SitemapXmlController::class, 'index']);
 
-    Route::group(['prefix' => 'canonizer/api'], function () {
+    Route::group(['prefix' => 'canonizer/api', 'middleware' => 'auth.service'], function () {
         Route::post('commit/change', [TopicController::class, 'commitAndNotifyChange']);
         Route::post('agree-to-change', [TopicController::class, 'agreeToChangeForLiveJob']);
     });
@@ -259,7 +259,7 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('/all', function () {
             \Illuminate\Support\Facades\Artisan::call('tree:all');
             return response()->json(['message' => 'All topic trees generated successfully.']);
-        });
+        })->middleware('auth.service');
     });
 
     // Topics
@@ -274,10 +274,10 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('/all', function () {
             \Illuminate\Support\Facades\Artisan::call('timeline:all');
             return response()->json(['message' => 'All topic timelines generated successfully.']);
-        });
+        })->middleware('auth.service');
         Route::get('/adding-specific-topic/{topic_num}/{algorithm_id}', function (string $topic_num = null, string $algorithm_id = null) {
             \Illuminate\Support\Facades\Artisan::call("timeline:all $topic_num $algorithm_id");
             return response()->json(['message' => 'Specific topic timelines generated successfully.']);
-        });
+        })->middleware('auth.service');
     });
 });

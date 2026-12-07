@@ -20,6 +20,8 @@ class ClientCredentialsRouteTest extends TestCase
         $_SERVER['PASSPORT_BYPASS_CLIENT_CREDENTIALS'] = 'false';
         $_ENV['PASSPORT_BYPASS_CLIENT_CREDENTIALS'] = 'false';
         putenv('PASSPORT_BYPASS_CLIENT_CREDENTIALS=false');
+        // M16: the middleware reads the flag from config (D-003), loaded before this setUp runs.
+        config(['services.passport.bypass_client_credentials' => false]);
     }
 
     protected function tearDown(): void

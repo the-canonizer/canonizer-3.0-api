@@ -375,7 +375,7 @@ class UserController extends Controller
      *                   property="client_secret",
      *                   description="OAuth client secret",
      *                   type="string",
-     *                   example="HyZ77BdKYg5fk8z645Tw8U89uGmpB4pctkfkahBa"
+     *                   example="<client-secret>"
      *               )
      *           )
      *       )

@@ -200,3 +200,182 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - **Deploy note:** existing indexes keep their old mapping until `php artisan elasticsearch:import --force` runs once.
 - Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
 - Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.
+
+## Milestone 16: routes and auth (2026-12-07)
+
+Generated from `php artisan route:list --json --except-vendor` (APP_ENV=testing). `tests/RouteAuthInventoryTest.php` fails if a POST/PUT/PATCH/DELETE route has none of `auth:api`, `auth.service`, `admin`, `client` and is not on its public list; keep the two in sync.
+
+Changes in M16:
+- `POST v3/canonizer/api/commit/change`, `POST v3/canonizer/api/agree-to-change`: now `auth.service` (were public; jobs run in-process since M4/M5, no caller in `app/`).
+- `GET v1/tree/all`, `GET v1/timeline/all`, `GET v1/timeline/adding-specific-topic/{topic_num}/{algorithm_id}`: now `auth.service` (Passport token or `X-Api-Token`). Decision: keep `tree:all` / `timeline:all` artisan commands as the normal way to run them.
+- `POST v3/embedded-code-tracking`: stays public (embed counter) with `throttle:60,1`.
+- `client` middleware bypass (`PASSPORT_BYPASS_CLIENT_CREDENTIALS`) moved to `config('services.passport.bypass_client_credentials')` and honoured only when APP_ENV=testing.
+- Not verified: the `admin` group relies on `IsAdmin` with the default guard and has no `auth:api`; admin routes may always reject. Left unchanged.
+- Contract risk: a caller still using the five routes above without a token now gets 401. Check the Next.js repo before merging.
+
+| Method | URI | Action | Middleware (auth/throttle) | Public? | Reason |
+|---|---|---|---|---|---|
+| GET | `api/health` | Closure | throttle:60,1 | yes | health check |
+| GET | `api/v1/timeline/adding-specific-topic/{topic_num}/{algorithm_id}` | Closure | auth.service | no | auth.service |
+| GET | `api/v1/timeline/all` | Closure | auth.service | no | auth.service |
+| POST | `api/v1/timeline/get` | TimelineController@find | - | yes | read over POST |
+| POST | `api/v1/timeline/store` | TimelineController@store | auth.service | no | auth.service |
+| POST | `api/v1/topic/getAll` | TopicController@getAll | - | yes | read over POST |
+| GET | `api/v1/tree/all` | Closure | auth.service | no | auth.service |
+| POST | `api/v1/tree/get` | TreeController@find | - | yes | read over POST |
+| POST | `api/v1/tree/remove-sandbox-tree` | TopicController@removeCacheSpecificTopics | auth.service | no | auth.service |
+| POST | `api/v1/tree/store` | TreeController@store | auth.service | no | auth.service |
+| POST | `api/v3/add-email` | ProfileController@addEmail | auth:api | no | auth:api |
+| POST | `api/v3/add-folder` | UploadController@addFolder | auth:api | no | auth:api |
+| POST | `api/v3/add-nick-name` | NicknameController@addNickName | auth:api | no | auth:api |
+| POST | `api/v3/ads` | AdsController@getAds | - | yes | read over POST |
+| POST | `api/v3/agree-to-change` | TopicController@agreeToChange | auth:api | no | auth:api |
+| GET | `api/v3/ai-agents` | AiAgentController@index | auth:api | no | auth:api |
+| GET | `api/v3/ai-agents/{id}` | AiAgentController@show | auth:api | no | auth:api |
+| PUT | `api/v3/ai-agents/{id}` | AiAgentController@update | auth:api | no | auth:api |
+| DELETE | `api/v3/ai-agents/{id}` | AiAgentController@destroy | auth:api | no | auth:api |
+| POST | `api/v3/auth/passkey/login-options` | PasskeyController@loginOptions | throttle:30,1 | yes | passkey login |
+| POST | `api/v3/auth/passkey/login-verify` | PasskeyController@loginVerify | throttle:30,1 | yes | passkey login |
+| POST | `api/v3/auth/passkey/register-options` | PasskeyController@registerOptions | auth:api | no | auth:api |
+| POST | `api/v3/auth/passkey/register-verify` | PasskeyController@registerVerify | auth:api | no | auth:api |
+| GET | `api/v3/auth/passkeys` | PasskeyController@index | auth:api | no | auth:api |
+| DELETE | `api/v3/auth/passkeys/{id}` | PasskeyController@destroy | auth:api | no | auth:api |
+| POST | `api/v3/camp-total-support-score` | SupportController@getCampTotalSupportScore | client | no | client |
+| GET | `api/v3/camp/all-about-nickname` | CampController@getAllAboutNickName | auth:api | no | auth:api |
+| POST | `api/v3/camp/all-parent` | CampController@getAllParentCamp | auth:api | no | auth:api |
+| POST | `api/v3/camp/get-topic-nickname-used` | CampController@getTopicNickNameUsed | auth:api | no | auth:api |
+| POST | `api/v3/camp/save` | CampController@store | auth:api | no | auth:api |
+| POST | `api/v3/camp/sign` | CampController@signPetition | auth:api | no | auth:api |
+| GET | `api/v3/camp/sign/check` | SupportController@checkIfUserAlreadySignCamp | auth:api | no | auth:api |
+| POST | `api/v3/camp/subscription` | CampController@campSubscription | auth:api | no | auth:api |
+| GET | `api/v3/camp/subscription/list` | CampController@campSubscriptionList | auth:api | no | auth:api |
+| POST | `api/v3/camps/{id}/extend-restriction/{user_id}` | CampRestrictionController@extend | auth:api | no | auth:api |
+| POST | `api/v3/camps/{id}/lift-restriction/{user_id}` | CampRestrictionController@lift | auth:api | no | auth:api |
+| POST | `api/v3/camps/{id}/restrict` | CampRestrictionController@restrict | auth:api | no | auth:api |
+| GET | `api/v3/camps/{id}/restriction/logs` | CampRestrictionController@restrictionLogs | auth:api | no | auth:api |
+| GET | `api/v3/camps/{id}/restrictions` | CampRestrictionController@index | auth:api | no | auth:api |
+| POST | `api/v3/canonizer/api/agree-to-change` | TopicController@agreeToChangeForLiveJob | auth.service | no | auth.service |
+| POST | `api/v3/canonizer/api/commit/change` | TopicController@commitAndNotifyChange | auth.service | no | auth.service |
+| GET | `api/v3/change-email-request` | ProfileController@changeEmailRequest | auth:api | no | auth:api |
+| POST | `api/v3/change-password` | ProfileController@changePassword | auth:api | no | auth:api |
+| GET | `api/v3/check-facebook-delete-data-status` | UserController@checkFacebookDataDeletionStatus | - | yes | public read |
+| POST | `api/v3/client-token` | UserController@clientToken | - | yes | issues the client token |
+| POST | `api/v3/commit/change` | TopicController@commitAndNotifyChange | auth:api | no | auth:api |
+| GET | `api/v3/country/list` | UserController@countryList | client | no | client |
+| POST | `api/v3/create/user/tags` | TagController@createUserTags | auth:api | no | auth:api |
+| POST | `api/v3/delete-camp-newsfeed` | NewsFeedController@deleteNewsFeed | admin | no | admin |
+| POST | `api/v3/discard/change` | TopicController@discardChange | auth:api | no | auth:api |
+| POST | `api/v3/edit-camp` | CampController@editCampRecord | auth:api | no | auth:api |
+| POST | `api/v3/edit-camp-newsfeed` | NewsFeedController@editNewsFeed | admin | no | admin |
+| POST | `api/v3/edit-camp-statement` | StatementController@editStatement | auth:api | no | auth:api |
+| POST | `api/v3/edit-topic` | TopicController@editTopicRecord | auth:api | no | auth:api |
+| POST | `api/v3/emailchange-verify-otp` | ProfileController@emailChangeOtpVerification | auth:api | no | auth:api |
+| POST | `api/v3/embedded-code-tracking` | EmbeddedCodeController@createEmbeddedCodeTracking | throttle:60,1 | yes | public embed counter, must be throttled |
+| GET | `api/v3/featured-topic` | TopicController@featuredTopic | client | no | client |
+| DELETE | `api/v3/file/delete/{id}` | UploadController@FileDelete | auth:api | no | auth:api |
+| DELETE | `api/v3/folder/delete/{id}` | UploadController@folderDelete | auth:api | no | auth:api |
+| GET | `api/v3/folder/files/{id}` | UploadController@getFolderFiles | auth:api | no | auth:api |
+| POST | `api/v3/forgot-password/send-otp` | ForgotPasswordController@sendOtp | client | no | client |
+| POST | `api/v3/forgot-password/update` | ForgotPasswordController@updatePassword | client | no | client |
+| POST | `api/v3/forgot-password/verify-otp` | ForgotPasswordController@verifyOtp | client | no | client |
+| POST | `api/v3/get-activity-log` | ActivityController@getActivityLog | auth:api | no | auth:api |
+| GET | `api/v3/get-algorithms` | AlgorithmController@getAll | client | no | client |
+| GET | `api/v3/get-all-namespaces` | NamespaceController@getAll | client | no | client |
+| POST | `api/v3/get-camp-activity-log` | ActivityController@getCampActivityLog | client | no | client |
+| POST | `api/v3/get-camp-breadcrumb` | CampController@getCampBreadCrumb | client | no | client |
+| POST | `api/v3/get-camp-history` | CampController@getCampHistory | client | no | client |
+| POST | `api/v3/get-camp-newsfeed` | NewsFeedController@getNewsFeed | client | no | client |
+| POST | `api/v3/get-camp-record` | CampController@getCampRecord | client | no | client |
+| POST | `api/v3/get-camp-statement` | StatementController@getStatement | client | no | client |
+| POST | `api/v3/get-change-supporters` | SupportController@getChangeSupporters | client | no | client |
+| GET | `api/v3/get-delegated-supported-camps` | SupportController@getDelegatedSupportedCamps | auth:api | no | auth:api |
+| GET | `api/v3/get-direct-supported-camps` | SupportController@getDirectSupportedCamps | auth:api | no | auth:api |
+| GET | `api/v3/get-languages` | ProfileController@getLanguages | client | no | client |
+| GET | `api/v3/get-nick-name-list` | NicknameController@getNickNameList | auth:api | no | auth:api |
+| GET | `api/v3/get-nick-support-user/{nick_id}` | NicknameController@getNickSupportUser | client | no | client |
+| GET | `api/v3/get-privacy-policy-content` | PrivacyPolicyController@getPrivacyPolicyContent | client | no | client |
+| POST | `api/v3/get-sibling-camps` | CampController@getSiblingCamps | client | no | client |
+| GET | `api/v3/get-social-media-links` | SocialMediaLinkController@getLinks | client | no | client |
+| POST | `api/v3/get-statement-comparison` | StatementController@getStatementComparison | auth:api | no | auth:api |
+| POST | `api/v3/get-statement-history` | StatementController@getStatementHistory | client | no | client |
+| POST | `api/v3/get-tags-list` | TagController@getTagsList | client | no | client |
+| GET | `api/v3/get-terms-and-services-content` | TermAndServicesController@getTermAndServicesContent | client | no | client |
+| POST | `api/v3/get-topic-history` | TopicController@getTopicHistory | client | no | client |
+| POST | `api/v3/get-topic-record` | TopicController@getTopicRecord | client | no | client |
+| GET | `api/v3/get-user-tags` | ProfileController@getUserTags | auth:api | no | auth:api |
+| GET | `api/v3/get-whats-new-content` | VideoPodcastController@getNewContent | client | no | client |
+| GET | `api/v3/global-search-uploaded-files` | UploadController@getGlobalSearchUploadedFiles | - | yes | public read |
+| POST | `api/v3/gravatar` | ProfileController@getGravatar | - | yes | read over POST |
+| GET | `api/v3/hot-topic` | TopicController@hotTopic | client | no | client |
+| POST | `api/v3/images` | ImageController@getImages | - | yes | read over POST |
+| POST | `api/v3/login-as-user` | UserController@loginAsUser | admin | no | admin |
+| POST | `api/v3/manage-camp` | CampController@manageCamp | auth:api | no | auth:api |
+| POST | `api/v3/manage-topic` | TopicController@manageTopic | auth:api | no | auth:api |
+| POST | `api/v3/meta-tags` | MetaTagController@getMetaTags | - | yes | read over POST |
+| GET | `api/v3/mobile-carrier` | ProfileController@mobileCarrier | client | no | client |
+| PUT | `api/v3/notification-is-read/update/{id}` | NotificationController@updateIsRead | auth:api | no | auth:api |
+| GET | `api/v3/notification-list` | NotificationController@notificationList | auth:api | no | auth:api |
+| POST | `api/v3/notification/delete/all` | NotificationController@deleteAll | auth:api | no | auth:api |
+| POST | `api/v3/notification/read/all` | NotificationController@updateReadAll | auth:api | no | auth:api |
+| POST | `api/v3/notify-if-url-not-exist` | NotificationController@notifyIfUrlNotExist | client | no | client |
+| POST | `api/v3/parse-camp-statement` | StatementController@parseStatement | client | no | client |
+| POST | `api/v3/post-statement-count` | StatementController@postStatementCount | auth:api | no | auth:api |
+| POST | `api/v3/post-verify-otp` | UserController@postVerifyOtp | client | no | client |
+| DELETE | `api/v3/post/delete/{id}` | ReplyController@deletePost | auth:api | no | auth:api |
+| GET | `api/v3/post/list/{id}` | ReplyController@postList | client | no | client |
+| POST | `api/v3/post/save` | ReplyController@store | auth:api | no | auth:api |
+| PUT | `api/v3/post/update/{id}` | ReplyController@update | auth:api | no | auth:api |
+| GET | `api/v3/preferred-topic` | TopicController@preferredTopic | auth:api | no | auth:api |
+| POST | `api/v3/register` | UserController@createUser | - | yes | signup |
+| POST | `api/v3/save-user-tags` | ProfileController@saveUserTags | auth:api | no | auth:api |
+| GET | `api/v3/search` | SearchController@getSearchResults | - | yes | public read |
+| POST | `api/v3/search-filter` | SearchController@advanceSearchFilter | - | yes | read over POST |
+| POST | `api/v3/send-otp` | ProfileController@sendOtp | auth:api | no | auth:api |
+| POST | `api/v3/set-default-nick-name` | NicknameController@setDefaultNickName | auth:api | no | auth:api |
+| POST | `api/v3/sitemaps` | SitemapXmlController@index | - | yes | read over POST |
+| POST | `api/v3/store-camp-newsfeed` | NewsFeedController@storeNewsFeed | admin | no | admin |
+| POST | `api/v3/store-camp-statement` | StatementController@storeStatement | auth:api | no | auth:api |
+| POST | `api/v3/support-and-score-count` | SupportController@getCampSupportAndCount | client | no | client |
+| POST | `api/v3/support-order/update` | SupportController@updateSupportOrder | auth:api | no | auth:api |
+| GET | `api/v3/support-reason-list` | SupportController@getSupportReason | auth:api | no | auth:api |
+| POST | `api/v3/support/add` | SupportController@addDirectSupport | auth:api | no | auth:api |
+| POST | `api/v3/support/add-delegate` | SupportController@addDelegateSupport | auth:api | no | auth:api |
+| GET | `api/v3/support/check` | SupportController@checkIfSupportExist | auth:api | no | auth:api |
+| POST | `api/v3/support/remove-delegate` | SupportController@removeDelegateSupport | auth:api | no | auth:api |
+| POST | `api/v3/support/update` | SupportController@removeSupport | auth:api | no | auth:api |
+| POST | `api/v3/thread/latest5` | ThreadsController@getLatest5Threads | client | no | client |
+| GET | `api/v3/thread/list` | ThreadsController@threadList | client | no | client |
+| POST | `api/v3/thread/save` | ThreadsController@store | auth:api | no | auth:api |
+| PUT | `api/v3/thread/update/{id}` | ThreadsController@update | auth:api | no | auth:api |
+| GET | `api/v3/thread/{id}` | ThreadsController@getThreadById | client | no | client |
+| POST | `api/v3/topic-support-list` | SupportController@getSupportInTopic | auth:api | no | auth:api |
+| POST | `api/v3/topic/save` | TopicController@store | auth:api | no | auth:api |
+| POST | `api/v3/update-camp-newsfeed` | NewsFeedController@updateNewsFeed | admin | no | admin |
+| POST | `api/v3/update-email` | ProfileController@verifyAndUpdateEmail | auth:api | no | auth:api |
+| POST | `api/v3/update-email-request` | ProfileController@updateEmailRequest | auth:api | no | auth:api |
+| POST | `api/v3/update-fcm-token` | NotificationController@updateFcmToken | auth:api | no | auth:api |
+| POST | `api/v3/update-nick-name/{id}` | NicknameController@UpdateNickName | auth:api | no | auth:api |
+| POST | `api/v3/update-profile` | ProfileController@updateProfile | auth:api | no | auth:api |
+| POST | `api/v3/update-profile-picture` | ProfileController@updateProfilePicture | auth:api | no | auth:api |
+| DELETE | `api/v3/update-profile-picture` | ProfileController@deleteProfilePicture | auth:api | no | auth:api |
+| POST | `api/v3/upload-files` | UploadController@uploadFileToS3 | auth:api | no | auth:api |
+| GET | `api/v3/uploaded-files` | UploadController@getUploadedFiles | auth:api | no | auth:api |
+| GET | `api/v3/user/all-supported-camps/{id}` | ProfileController@getUserSupportedCamps | client | no | client |
+| POST | `api/v3/user/deactivate` | UserController@deactivateUser | auth:api | no | auth:api |
+| POST | `api/v3/user/login` | UserController@loginUser | - | yes | login |
+| GET | `api/v3/user/logout` | UserController@logoutUser | auth:api | no | auth:api |
+| POST | `api/v3/user/post-verify-email` | UserController@postVerifyEmail | client | no | client |
+| GET | `api/v3/user/profile` | ProfileController@getProfile | auth:api | no | auth:api |
+| GET | `api/v3/user/profile/{id}` | ProfileController@getUserProfile | client | no | client |
+| POST | `api/v3/user/resend-otp` | UserController@reSendOtp | client | no | client |
+| POST | `api/v3/user/resend-otp-verify-email` | UserController@reSendOtpVerifyEmail | client | no | client |
+| POST | `api/v3/user/social/callback` | UserController@socialCallback | client | no | client |
+| DELETE | `api/v3/user/social/delete/{id}` | UserController@socialDelete | auth:api | no | auth:api |
+| GET | `api/v3/user/social/list` | UserController@socialList | auth:api | no | auth:api |
+| POST | `api/v3/user/social/login` | UserController@socialLogin | client | no | client |
+| POST | `api/v3/user/social/social-link` | UserController@socialLink | auth:api | no | auth:api |
+| GET | `api/v3/user/supports/{id}` | ProfileController@getUserSupports | client | no | client |
+| GET | `api/v3/users-email` | ProfileController@getAllEmail | auth:api | no | auth:api |
+| POST | `api/v3/verify-otp` | ProfileController@verifyOtp | auth:api | no | auth:api |
+| GET | `api/v3/videos` | VideoController@getVideos | client | no | client |
+| GET | `api/v3/videos/{category}/{categoryId}` | VideoController@getVideosByCategory | client | no | client |
