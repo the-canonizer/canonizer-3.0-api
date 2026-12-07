@@ -42,6 +42,14 @@ use App\Http\Controllers\CampRestrictionController;
 |
 */
 
+// Public health check (port of API UI-UX-Overhaul d2a84366, #1416). No auth, throttled, no DB details.
+Route::get('/health', fn () => response()->json([
+    'status' => 'ok',
+    'app' => config('app.name'),
+    'framework' => app()->version(),
+    'timestamp' => now()->toIso8601String(),
+]))->middleware('throttle:60,1')->name('api.health');
+
 // Consolidated v1 (from dev-service) and v3 (from main-api)
 Route::group(['prefix' => 'v3'], function () {
     
