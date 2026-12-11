@@ -21,11 +21,12 @@ class UpgradeContractSnapshotTest extends TestCase
             'password' => bcrypt(trans('testSample.user_ids.normal_user.user_3.password')),
             'status' => 1,
         ]);
+        $secret = \Illuminate\Support\Str::random(40);
         DB::table('oauth_clients')->updateOrInsert(
             ['id' => trans('testSample.user_ids.normal_user.user_3.client_id')],
             [
                 'name' => 'Test Password Client',
-                'secret' => trans('testSample.user_ids.normal_user.user_3.client_secret'),
+                'secret' => $secret,
                 'provider' => 'users',
                 'redirect' => 'http://localhost',
                 'personal_access_client' => 0,
@@ -38,7 +39,7 @@ class UpgradeContractSnapshotTest extends TestCase
         $token = $user->createToken('TestToken')->accessToken;
         $response = $this->actingAs($user)->post('/api/v3/user/login?from_test_case=1', [
             'client_id' => trans('testSample.user_ids.normal_user.user_3.client_id'),
-            'client_secret' => trans('testSample.user_ids.normal_user.user_3.client_secret'),
+            'client_secret' => $secret,
             'username' => trans('testSample.user_ids.normal_user.user_3.email'),
             'password' => trans('testSample.user_ids.normal_user.user_3.password'),
         ], ['Accept' => 'application/json', 'Authorization' => 'Bearer ' . $token]);

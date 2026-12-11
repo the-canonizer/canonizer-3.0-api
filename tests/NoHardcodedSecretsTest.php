@@ -17,7 +17,7 @@ class NoHardcodedSecretsTest extends TestCase
             'stripe live key' => '/sk_live_[A-Za-z0-9]+/',
         ];
         $hits = [];
-        foreach (['app', 'config', 'routes', 'database'] as $dir) {
+        foreach (['app', 'config', 'routes', 'database', 'resources/lang'] as $dir) {
             $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(base_path($dir), \FilesystemIterator::SKIP_DOTS));
             foreach ($it as $file) {
                 if ($file->getExtension() !== 'php' || str_contains($file->getPathname(), 'wiki_parser')) {

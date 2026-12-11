@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PerPageRequest;
 use App\Http\Controllers\Controller;
 use App\Models\CampUserRestriction;
 use App\Models\CampRestrictionLog;
@@ -18,7 +19,7 @@ use Carbon\Carbon;
 
 class CampRestrictionController extends Controller
 {
-    public function index(Request $request, $id)
+    public function index(PerPageRequest $request, $id)
     {        
         $camp = Camp::findOrFail($id);
         $perPage = $request->get('per_page', 25);

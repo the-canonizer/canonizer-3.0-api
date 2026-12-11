@@ -20,7 +20,6 @@ return [
                 "country_code" => "+91",
                 "otp" => "123456",
                 "client_id" => "2",
-                "client_secret" => "uJAuxWiICax5UN1MV1oI5KkYcpU6KzTdwi6KNUUO",
             ],
             'user_3' => [
                 'id' => '1138',
@@ -33,7 +32,6 @@ return [
                 "country_code" => "+91",
                 "otp" => "966978",
                 "client_id" => "2",
-                "client_secret" => "uJAuxWiICax5UN1MV1oI5KkYcpU6KzTdwi6KNUUO",
             ],
             'user_4' => [
                 'id' => '362',
@@ -46,7 +44,6 @@ return [
                 "country_code" => "+91",
                 "otp" => "792941",
                 "client_id" => "2",
-                "client_secret" => "uJAuxWiICax5UN1MV1oI5KkYcpU6KzTdwi6KNUUO",
             ]
         ]
     ],

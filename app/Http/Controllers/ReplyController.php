@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PerPageRequest;
 use stdClass;
 use Exception;
 use Throwable;
@@ -268,7 +269,7 @@ class ReplyController extends Controller
      * )
     */
 
-    public function postList(Request $request, $id)
+    public function postList(PerPageRequest $request, $id)
     {
 
         try {

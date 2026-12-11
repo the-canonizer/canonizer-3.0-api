@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\GlobalSearchUploadsRequest;
 use App\Http\Requests\AddFolderRequest;
 use App\Models\FileFolder;
 use Illuminate\Http\Request;
@@ -641,7 +642,7 @@ class UploadController extends Controller
      * )
      */
         
-    public function getGlobalSearchUploadedFiles(Request $request)
+    public function getGlobalSearchUploadedFiles(GlobalSearchUploadsRequest $request)
     {
         $user = $request->user();
         $query = $request->get('query');

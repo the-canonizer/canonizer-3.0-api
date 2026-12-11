@@ -190,6 +190,11 @@ Do not copy data from a main database into the test database. The baseline and t
 | Storage | `AWS_*` `EXISTING_FILE_PATH` `SHORT_CODE_BASE_PATH` |
 | Other | `ETHER_URL` `ETHER_KEY` (ether algorithm) `API_OPEN_AI` `CS_CRON_DATE` |
 
+## Security notes
+- **Rotate by hand:** an AWS key exists in this repository's git history, and a Passport client secret (client 2) was committed in `resources/lang/en/testSample.php` until Build 2 M3. A person must rotate both wherever they were real. Do not rewrite git history.
+- Secrets come from env only; `tests/NoHardcodedSecretsTest.php` scans `app`, `config`, `routes`, `database` and `resources/lang`.
+- Invalid input on newly validated endpoints returns 400 with `{status_code, message, error, data}` (see `docs/consolidation-audit.md`, Build 2 M3).
+
 ## Help
 1. **Clear Config/Cache**:
     ```sh

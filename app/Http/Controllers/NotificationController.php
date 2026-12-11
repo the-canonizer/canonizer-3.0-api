@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\NotificationListRequest;
 use stdClass;
 use Throwable;
 use App\Models\Camp;
@@ -113,7 +114,7 @@ class NotificationController extends Controller
      */
 
 
-    public function notificationList(Request $request, Validate $validate)
+    public function notificationList(NotificationListRequest $request, Validate $validate)
     {
         try {
             $perPage = $request->per_page;

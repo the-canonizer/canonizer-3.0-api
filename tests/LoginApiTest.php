@@ -64,11 +64,12 @@ class LoginApiTest extends TestCase
         ]);
 
         // Ensure Passport client exists
+        $secret = \Illuminate\Support\Str::random(40);
         \Illuminate\Support\Facades\DB::table('oauth_clients')->updateOrInsert(
             ['id' => trans('testSample.user_ids.normal_user.user_3.client_id')],
             [
                 'name' => 'Test Password Client',
-                'secret' => trans('testSample.user_ids.normal_user.user_3.client_secret'),
+                'secret' => $secret,
                 'provider' => 'users',
                 'redirect' => 'http://localhost',
                 'personal_access_client' => 0,
@@ -81,7 +82,7 @@ class LoginApiTest extends TestCase
 
         $parameters = [
             "client_id" =>  trans('testSample.user_ids.normal_user.user_3.client_id'),
-            "client_secret" =>  trans('testSample.user_ids.normal_user.user_3.client_secret'),
+            "client_secret" =>  $secret,
             "username" =>  trans('testSample.user_ids.normal_user.user_3.email'),
             'password' =>  trans('testSample.user_ids.normal_user.user_3.password'),
         ];

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SearchRequest;
+use App\Http\Requests\SearchFilterRequest;
 use Illuminate\Http\Request;
 use App\Helpers\ElasticSearch;
 use App\Models\Search;
@@ -72,7 +74,7 @@ class SearchController extends Controller
  * )
  */
 
-    public function getSearchResults(Request $request)
+    public function getSearchResults(SearchRequest $request)
     {
         $term = $request->get('term');
         $type = $request->get('type') ?? '';
@@ -171,7 +173,7 @@ class SearchController extends Controller
      * )
      */
 
-    public function advanceSearchFilter(Request $request)
+    public function advanceSearchFilter(SearchFilterRequest $request)
     {
         $all        = $request->all();
         $type       = $all['type'];

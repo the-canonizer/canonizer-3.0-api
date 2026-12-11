@@ -61,7 +61,7 @@ High-risk items first. "Svc" means `svc-prebot` / `svc-ui` (identical for these 
 | D4 | **Camp children as of a date** (`campChildrens`, `prepareCampTree`, `prepareCampTimeline`, `traverseCamp*`) | `prepareCampTree` and `prepareCampTimeline` load the as-of (or review) camp set into `sessionTempArray["topic-child-{topic}"]`. `campChildrens` filters that set, and child titles come from `getLiveCamp(... asOf)`. | `campChildrens` (`CampService.php:54-71`) queries `camp` where `go_live_time <= time()` and `grace_period = 0`, ignoring `$asOfTime` and `asOf=review`, with `groupBy('camp_num')` and no aggregate (arbitrary row). `prepareCampTimeline` (`:419-442`) no longer loads `topic-child` or the support snapshots. Child `title` is now `$child->camp_name` from that row (`:225,463`). | **High.** Trees for `asof=bydate`, `asof=review` and **every historical timeline point** use today's camp structure and names. Camps created later appear in the past, and camps since removed disappear from history. | Done, M3 (`dbdc5b0a`) |
 | D5 | **Tree response envelope** (`TreeResource`) | `{"data":…, "code":200, "success":true}`. An error from `TreeService` (`["code"=>401,…]`) is passed through. | `{"status_code":200,"message":"Success","data":…,"error":null}`. No `code` or `success` keys (`Http/Resources/TreeResource.php:22-45`). The 401 pass-through now checks `status_code` (`:18`), but `TreeService` still returns `code` (`TreeService.php:72,94`), so errors come back as a 200 "Success". | **Medium-High.** `Jobs/CanonizerService.php:110-111` reads `['success']` and `['code']`. Against the API endpoint that would throw "Undefined array key" in the job. Front-end callers that check `code`/`success` break. | Open |
 | D6 | **`POST /api/v1/timeline/get` response** (`TimelineController::find` + `TimelineResource`) | `data` = the timeline document with `_id`, `topic_id`, `algorithm_id`, `created_at`, `updated_at` removed. `store` passes a 401 through. | `data` = `{topic_name, timeline:[{as_of_date,event}], …all raw fields incl. _id}` (`Http/Resources/TimelineResource.php:17-54`). The strip loop was removed (`TimelineController.php:74-99`). The 401 pass-through in the resource was removed. | Medium (response shape change for the front end). | Open |
-| D7 | **`topic/getAll` and `remove-sandbox-tree` errors** (`TopicRequest`, `TopicResource`) | `TopicRequest::errorResponse` returns `{status_code:422, message, data:null, errors:{message, errors}}`. `TopicResource` uses `errors:{message, errors}`. | `TopicRequest` has no custom formatter (Laravel default `{message, errors}`), `Http/Requests/TopicRequest.php`. `TopicResource` uses `error:` instead of `errors:{…}`. `namespace_id` is now `nullable|integer`. | Low-Medium. | Open (M16 part 3 validation, 400 vs 422 undecided) |
+| D7 | **`topic/getAll` and `remove-sandbox-tree` errors** (`TopicRequest`, `TopicResource`) | `TopicRequest::errorResponse` returns `{status_code:422, message, data:null, errors:{message, errors}}`. `TopicResource` uses `errors:{message, errors}`. | `TopicRequest` has no custom formatter (Laravel default `{message, errors}`), `Http/Requests/TopicRequest.php`. `TopicResource` uses `error:` instead of `errors:{…}`. `namespace_id` is now `nullable|integer`. | Low-Medium. | Open: envelope decided in Build 2 M3 (400 + `ErrorResource` for new validation); `TopicRequest` shape is a Build 2 M4 item |
 | D8 | **`namespace_id: ""` ("all namespaces") on `topic/getAll`** | Lumen keeps `""`, and the Mongo path skips the namespace match (`TopicRepository` `if ($namespaceId !== '')`). | Laravel 11's default `ConvertEmptyStringsToNull` turns `""` into `null`. The controller test `!== ""` then casts it to `0` (`Api/v1/TopicController.php:31`), and the Mongo path matches `namespace_id = 0` (`Repository/Topic/TopicRepository.php:59-64`). | **Medium, unsure.** It depends on the global middleware (not overridden in `bootstrap/app.php`) and on whether the front end sends `""`. | Open |
 | D9 | **Supporter link** `Nickname::getNickNameLink` | `/user/supports/{id}?topicnum=…&campnum=…&namespace=…` | `/user/supports/{id}?canon={namespace}` (`Models/Nickname.php:124`). The API's own pre-existing version was kept. | Low-Medium (`nick_name_link` in support trees changes). | Open |
 | D10 | **Tree `topic_tags`** `TopicTag::getRelatedTagIds` | Tags for the **live topic record id** (`where('topic_id', $liveTopic->id)`). | Tags by `topic_num` across all topic records (`Models/TopicTag.php:60-63`). | Unsure: depends on whether `topics_tags` keeps rows for superseded topic records. | Open |
@@ -88,7 +88,7 @@ High-risk items first. "Svc" means `svc-prebot` / `svc-ui` (identical for these 
 | 4 | Add more algorithms and cache all algorithms in Mongo (`can-246`, `utah_forward_party`) | `f7aea97` `d49efb1` `0b75e02` | **Partly** | The list is present (`AlgorithmService.php:24`, `utah_forward_party` at `:277-280`). The algorithms themselves are broken by D2, M3 and M4. | Open |
 | 5 | `camp_leader` in the support tree | `b680263` `4f46fb3` | **Partly** | Present at `CampService.php:781,845`, but the support tree is very likely emptied by D3. | Done, M3 (`dbdc5b0a`): D3 fixed, support tree filled |
 | 6 | Topic tags stored in the Mongo tree | `347d7b2` | **Partly** | `topic_tags` key present (`CampService.php:190`). Lookup semantics differ (D10). | Open (depends on D10) |
-| 7 | Validation responses / 404 for unknown topic | `8ce25a4` `0a87be5` `6d473cc` `5bb8950` `71b8240` `8bfd5c3` `2c3b6d9` | **Partly** | Present for `TreeStoreRequest` (`Http/Requests/TreeStoreRequest.php:54-77`). `TopicRequest` custom envelope absent (D7). | Open (M16 part 3 validation) |
+| 7 | Validation responses / 404 for unknown topic | `8ce25a4` `0a87be5` `6d473cc` `5bb8950` `71b8240` `8bfd5c3` `2c3b6d9` | **Partly** | Present for `TreeStoreRequest` (`Http/Requests/TreeStoreRequest.php:54-77`). `TopicRequest` custom envelope absent (D7). New validation uses 400 + `ErrorResource` (Build 2 M3). | Partly done (Build 2 M3); D7 open in M4 |
 | 8 | Auth on the store APIs | `b3e2e02` (tree), `8562fd8` (timeline) | **Partly** | Routes are protected, but with Passport, not the `X-Api-Token` the callers send (M1/D16). | Done, M5 (`6f8201b7`) |
 | 9 | Sandbox tree/timeline cache removal endpoint | `c36fece` `dd20035` `fbb6f36` | **Partly** | Route and controller present (`routes/api.php:238`, `Api/v1/TopicController.php:135-150`). Auth differs (D16). | Open |
 | 10 | Store-time live/commit handling (24 h jobs, job order, hierarchy before commit, camp number, `is_valid_as_of_time`) | `56aba2d` `de7d425` `a0e4d7d` `d86681a` `f443e0b` `2f8d80d` `bbf18c7` `62fe320` `7a1bacd` `7fe1508` | **Partly** | Logic present (`Api/v1/TreeController.php:28-131`, `:195-200`). It still works by HTTP loopback to `API_APP_URL` (see "Still calls"), and its env keys are undocumented (M7). | Open |
@@ -200,6 +200,30 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - **Deploy note:** existing indexes keep their old mapping until `php artisan elasticsearch:import --force` runs once.
 - Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
 - Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.
+
+## Build 2 milestone 3: input validation, secrets, lock file (2026-12-11)
+
+**Decision: invalid input returns HTTP 400 with the `ErrorResource` envelope** `{status_code: 400, message: "The given data was invalid.", error: {field: [..]}, data: null}`.
+- Matches `App\Http\Request\Validate` and the passkey FormRequests; new FormRequests extend `app/Http/Requests/ApiFormRequest.php`.
+- **Deviation:** older FormRequests (e.g. `UpdateNicknameRequest`, `TopicRequest`) still return 422. Left as is so their contract does not change.
+
+| Endpoint | Request class | Rules |
+|---|---|---|
+| `POST v3/search-filter` | `SearchFilterRequest` | `type` required string; `nick_ids` array; `page_number`/`page_size` int ≥1; `score`/`asofdate` numeric (all but `type` nullable) |
+| `GET v3/search` | `SearchRequest` | `term`/`type` string; `size` int ≥0; `page` int ≥1 (nullable) |
+| `GET v3/notification-list` | `NotificationListRequest` | `per_page` int ≥0; `is_seen` 0/1; `type` string (nullable) |
+| `GET v3/global-search-uploaded-files` | `GlobalSearchUploadsRequest` | `query` string ≤255; `date` int (nullable) |
+| `GET v3/post/list/{id}`, `GET v3/camps/{id}/restrictions` | `PerPageRequest` | `per_page` int ≥1 (nullable) |
+
+- No enum rules on `type`: unknown values still fall back to the default. Success responses unchanged. Tests: `tests/InputValidationEnvelopeTest.php`.
+- Risk: a frontend call sending e.g. `page=abc` or `per_page=0` (post list, restrictions) now gets 400.
+- Follow-ups (not validated yet): remaining unvalidated methods in Camp, Profile, Support, Topic and User controllers; `VideoController::getConsensusVideoPodcasts` `sort_by` (no route found).
+
+**Secrets**
+- The shared Passport client secret was removed from `resources/lang/en/testSample.php`; tests now generate a random secret. `NoHardcodedSecretsTest` also scans `resources/lang`.
+- **A person must rotate:** the AWS key that exists in git history, and the Passport client 2 secret that was in `testSample.php`, anywhere it was ever real. Git history is not rewritten.
+
+**composer.lock:** still git-ignored. `composer audit --locked` reported 17 advisories in 3 packages (`laravel/framework` <12.77.0, `mongodb/laravel-mongodb` <5.12.2, `predis/predis` ≤3.7.0, needs a major bump). Tracking the lock and upgrading waits on a person's approval.
 
 ## Build 2 milestone 2: service-only routes (2026-12-11)
 
