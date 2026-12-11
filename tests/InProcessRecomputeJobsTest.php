@@ -149,7 +149,8 @@ class InProcessRecomputeJobsTest extends TestCase
     {
         $captured = null;
         $this->mockTree(['1' => ['title' => 'x']], $captured);
-        Passport::actingAs(User::factory()->make(['id' => 1, 'status' => 1]));
+        config(['services.canonizer.api_token' => 'secret-token']);
+        $this->withHeaders(['X-Api-Token' => 'secret-token']); // build 2 M2: service token only
         $topic = \App\Models\Topic::factory()->create();
 
         try {

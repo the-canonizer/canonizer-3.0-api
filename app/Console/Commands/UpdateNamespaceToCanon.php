@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Model\Upload;
 use App\Models\Reply;
 use App\Models\Statement;
 use Illuminate\Support\Str;

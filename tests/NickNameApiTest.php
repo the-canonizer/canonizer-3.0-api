@@ -135,6 +135,12 @@ class NickNameApiTest extends TestCase
         $response = $this->actingAs($user)
         ->post('/api/v3/update-nick-name/' . $nickname->id, $parameter);
 
+        $this->assertNotSame(500, $response->status());
         $response->assertStatus(200);
+    }
+
+    public function testUpdateNickNameTypeHintsExactRequestClass(){
+        $param = (new \ReflectionMethod(\App\Http\Controllers\NicknameController::class, 'updateNickName'))->getParameters()[1];
+        $this->assertSame(\App\Http\Requests\UpdateNicknameRequest::class, $param->getType()->getName());
     }
 }

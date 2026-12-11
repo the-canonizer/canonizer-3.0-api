@@ -19,7 +19,8 @@ class TimelineStoreArgumentMappingTest extends TestCase
         });
         $this->app->instance(TimelineService::class, $mock);
 
-        Passport::actingAs(User::factory()->make(['id' => 1, 'status' => 1]));
+        config(['services.canonizer.api_token' => 'secret-token']);
+        $this->withHeaders(['X-Api-Token' => 'secret-token']); // build 2 M2: service token only
 
         $this->json('POST', '/api/v1/timeline/store', [
             'topic_num' => 999999001,

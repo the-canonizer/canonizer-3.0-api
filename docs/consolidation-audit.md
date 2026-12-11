@@ -68,7 +68,7 @@ High-risk items first. "Svc" means `svc-prebot` / `svc-ui` (identical for these 
 | D11 | **`getLiveCamp(asOf='bydate')`** | Does not filter `objector_nick_id` for `bydate`. | Always filters `objector_nick_id IS NULL` (`CampService.php:28-44`). | Low (arguably a fix). | Open |
 | D12 | **Browse statements** `Statement::getLiveStatementsByTopics` | No draft filter. | Adds `->where('is_draft', 0)` (`Models/Statement.php:368`). | Low (likely intended). | Open (likely intended) |
 | D13 | **Error handling.** Typed `Camp*Exception` / `ShareAlgorithmException` replaced by `\Exception`, and some errors swallowed. | Throws `CampTreeException`, `CampURLException` and others. | `getSupportTree`→`[]`, `getTopicCampSubscriptions`→`[]`, `getTopicCampUrl`/`getSeoBasedUrlPortion` → plain fallback URL, `getReviewCamp`→`null` (`CampService.php:684-748, 750-820, 852-866`). | Low on its own, but it hides D3. | Open |
-| D14 | **`GET /api/v1/tree/all`, `/timeline/all`, `/timeline/adding-specific-topic/{t}/{a}`** | `ini_set('max_execution_time', 3000)`, then `dd()` with the elapsed time. No auth. | JSON message only. No `max_execution_time` override (`routes/api.php:240-262`). Still unauthenticated. | Low-Medium. A full regeneration over HTTP will likely hit the default PHP time limit. Unauthenticated full regeneration remains, as before. | Open: routes now need auth (M16), but rebuild gating is an open M16 review issue |
+| D14 | **`GET /api/v1/tree/all`, `/timeline/all`, `/timeline/adding-specific-topic/{t}/{a}`** | `ini_set('max_execution_time', 3000)`, then `dd()` with the elapsed time. No auth. | JSON message only. No `max_execution_time` override (`routes/api.php:240-262`). Still unauthenticated. | Low-Medium. A full regeneration over HTTP will likely hit the default PHP time limit. Unauthenticated full regeneration remains, as before. | Done (build 2 M2): `auth.service.admin` — `X-Api-Token` or an admin user only; ordinary users get 403. Time limit not changed. |
 | D15 | **View counting** (`IncreaseTopicViewCountListener`) | Ran synchronously (`QUEUE_CONNECTION=sync`). | `ShouldQueue` on `env('CAMP_VIEWS_QUEUE','camp-views-count')` (`Listeners/IncreaseTopicViewCountListener.php:11-36`). Restored in `0b7fefd9` and wired at `Providers/EventServiceProvider.php:112`. | Low. Needs a worker on that queue. | Done, build 2 M1: arrived with merge `617d89b8`; registered once and queued on `CAMP_VIEWS_QUEUE` (`tests/TopicViewCountListenerTest.php`) |
 | D16 | **`POST /api/v1/tree/store`, `/timeline/store`, `/tree/remove-sandbox-tree` auth** | UI: `auth` (X-Api-Token). master: no auth on `store`. | `auth:api` Passport (`routes/api.php:237,238,253`). | **High.** Same root cause as M1, counted once here for the routes. | Done, M5 (`6f8201b7`) |
 | D17 | **Tree node shape** | Root and child nodes without `level`/`camp_name`. | Adds `level` and `camp_name` (`CampService.php:171,173,223,225`). | Low (additive). | Open (additive, no change planned) |
@@ -201,6 +201,14 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
 - Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.
 
+## Build 2 milestone 2: service-only routes (2026-12-11)
+
+- `auth.service` (`app/Http/Middleware/AuthenticateApiOrServiceToken.php`) no longer accepts a user's Passport token: only a constant-time `X-Api-Token` match; an empty `API_TOKEN` rejects all (D-032). Applies to `v3/canonizer/api/commit/change`, `v3/canonizer/api/agree-to-change`, `v1/tree/store`, `v1/tree/remove-sandbox-tree`, `v1/timeline/store`.
+- New `auth.service.admin` (`AuthenticateServiceTokenOrAdmin`) on `v1/tree/all`, `v1/timeline/all`, `v1/timeline/adding-specific-topic/{t}/{a}`: `X-Api-Token` or an `api`-guard user with `type=admin`. No credentials 401, non-admin 403. Admin access follows the plan's recommendation; the decision was filed and is reversible.
+- **Not restricted:** `POST v3/commit/change` and `POST v3/agree-to-change` (`auth:api`). They are the normal user flow (commit limited to the user's own nicknames; a `called_from_service` call still needs the service token in the controller). The Next.js repo is not here, so the assumption that the frontend uses only these two (not `canonizer/api/*`) is unverified.
+- Contract risk: any outside caller using a user token on the 8 routes now gets 401/403. Nothing in `app/` calls them over HTTP (`ChangeLiveService` calls in-process). An external `called_from_service` call to `canonizer/api/*` needs both `X-Api-Token` and the controller's bearer token.
+- Tests: `tests/ServiceOnlyRouteAuthTest.php`, `tests/V1StoreRouteAuthTest.php` (user token now 401), `tests/ImportCaseTest.php` (exact-case `use App\...` imports; fixed `UpdateNicknameRequest` and removed 6 unused imports of missing classes).
+
 ## Milestone 16: routes and auth (2026-12-07)
 
 Generated from `php artisan route:list --json --except-vendor` (APP_ENV=testing). `tests/RouteAuthInventoryTest.php` fails if a POST/PUT/PATCH/DELETE route has none of `auth:api`, `auth.service`, `admin`, `client` and is not on its public list; keep the two in sync.
@@ -216,15 +224,15 @@ Changes in M16:
 | Method | URI | Action | Middleware (auth/throttle) | Public? | Reason |
 |---|---|---|---|---|---|
 | GET | `api/health` | Closure | throttle:60,1 | yes | health check |
-| GET | `api/v1/timeline/adding-specific-topic/{topic_num}/{algorithm_id}` | Closure | auth.service | no | auth.service |
-| GET | `api/v1/timeline/all` | Closure | auth.service | no | auth.service |
+| GET | `api/v1/timeline/adding-specific-topic/{topic_num}/{algorithm_id}` | Closure | auth.service.admin | no | service token or admin (build 2 M2) |
+| GET | `api/v1/timeline/all` | Closure | auth.service.admin | no | service token or admin (build 2 M2) |
 | POST | `api/v1/timeline/get` | TimelineController@find | - | yes | read over POST |
-| POST | `api/v1/timeline/store` | TimelineController@store | auth.service | no | auth.service |
+| POST | `api/v1/timeline/store` | TimelineController@store | auth.service | no | service token only (build 2 M2) |
 | POST | `api/v1/topic/getAll` | TopicController@getAll | - | yes | read over POST |
-| GET | `api/v1/tree/all` | Closure | auth.service | no | auth.service |
+| GET | `api/v1/tree/all` | Closure | auth.service.admin | no | service token or admin (build 2 M2) |
 | POST | `api/v1/tree/get` | TreeController@find | - | yes | read over POST |
-| POST | `api/v1/tree/remove-sandbox-tree` | TopicController@removeCacheSpecificTopics | auth.service | no | auth.service |
-| POST | `api/v1/tree/store` | TreeController@store | auth.service | no | auth.service |
+| POST | `api/v1/tree/remove-sandbox-tree` | TopicController@removeCacheSpecificTopics | auth.service | no | service token only (build 2 M2) |
+| POST | `api/v1/tree/store` | TreeController@store | auth.service | no | service token only (build 2 M2) |
 | POST | `api/v3/add-email` | ProfileController@addEmail | auth:api | no | auth:api |
 | POST | `api/v3/add-folder` | UploadController@addFolder | auth:api | no | auth:api |
 | POST | `api/v3/add-nick-name` | NicknameController@addNickName | auth:api | no | auth:api |

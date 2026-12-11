@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AddNickNameRequest;
 use App\Http\Requests\SetDefaultNicknameRequest;
-use App\Http\Requests\UpdateNickNameRequest;
+use App\Http\Requests\UpdateNicknameRequest;
 use App\Models\Nickname;
 use Illuminate\Http\Request;
 
@@ -205,7 +205,7 @@ class NicknameController extends Controller
      */
 
 
-    public function updateNickName($id, UpdateNickNameRequest $request){
+    public function updateNickName($id, UpdateNicknameRequest $request){
 
         try {
             $nickname = Nickname::findOrFail($id);

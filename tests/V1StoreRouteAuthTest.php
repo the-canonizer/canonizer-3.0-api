@@ -10,7 +10,7 @@ use Laravel\Passport\Passport;
 use Mockery;
 
 /**
- * Milestone 5: v1 store routes accept a Passport token or a matching X-Api-Token, nothing else.
+ * Milestone 5 / Build 2 M2: v1 store routes accept only a matching X-Api-Token.
  */
 class V1StoreRouteAuthTest extends TestCase
 {
@@ -61,10 +61,11 @@ class V1StoreRouteAuthTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
-    public function test_passport_token_passes(string $uri): void
+    public function test_passport_token_rejected(string $uri): void
     {
+        // Build 2 M2: an ordinary user token no longer passes the service-token check.
         Passport::actingAs(User::factory()->make(['id' => 1, 'status' => 1]));
-        $this->assertNotSame(401, $this->json('POST', $uri, $this->body())->status());
+        $this->json('POST', $uri, $this->body())->assertStatus(401);
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('routes')]
@@ -78,8 +79,8 @@ class V1StoreRouteAuthTest extends TestCase
     {
         foreach (['api/v1/tree/all', 'api/v1/timeline/all'] as $uri) {
             $route = Route::getRoutes()->match(\Illuminate\Http\Request::create('/' . $uri, 'GET'));
-            // M16: regeneration routes now need the service token or a Passport token.
-            $this->assertSame(['api', 'auth.service'], $route->gatherMiddleware(), $uri);
+            // Build 2 M2: regeneration routes need the service token or an admin.
+            $this->assertSame(['api', 'auth.service.admin'], $route->gatherMiddleware(), $uri);
         }
     }
 }

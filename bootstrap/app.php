@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'client' => \App\Http\Middleware\CheckClientCredentialsMiddleware::class,
             'admin' => \App\Http\Middleware\IsAdmin::class,
             'auth.service' => \App\Http\Middleware\AuthenticateApiOrServiceToken::class,
+            'auth.service.admin' => \App\Http\Middleware\AuthenticateServiceTokenOrAdmin::class,
         ]);
     })
     ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule) {

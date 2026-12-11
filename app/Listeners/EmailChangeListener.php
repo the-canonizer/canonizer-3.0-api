@@ -2,7 +2,6 @@
 
 namespace App\Listeners;
 
-use App\Events\EmailChnageEvent;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\EmailChange;
 

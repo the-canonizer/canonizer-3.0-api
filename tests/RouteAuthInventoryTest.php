@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
  */
 class RouteAuthInventoryTest extends TestCase
 {
-    private const AUTH = ['auth:api', 'auth.service', 'admin', 'client'];
+    private const AUTH = ['auth:api', 'auth.service', 'auth.service.admin', 'admin', 'client'];
 
     /** URI => reason. Keep in sync with the table in docs/consolidation-audit.md. */
     public const PUBLIC_WRITES = [
