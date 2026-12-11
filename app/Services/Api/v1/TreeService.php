@@ -139,7 +139,7 @@ class TreeService
 
             } catch (\Exception $th) {
                 Log::error('Error in upsertTree loop: ' . $th->getMessage());
-                return ["data" => [], "code" => 401, "success" => false, "error" => $th->getMessage()];
+                return ["status_code" => 401, "message" => "Unauthorized", "data" => [], "error" => $th->getMessage()];
             }
 
             if ($excludeBots && !Tree::where($conditions)->exists()) {
@@ -169,7 +169,7 @@ class TreeService
            $tree = CampService::prepareCampTree($algorithm, $topicNumber, $asOfTime, $startCamp, $rootUrl, $nickNameId = null, $asOf, (int) $fetchTopicHistory, $excludeBots);
         }
         catch (\Exception $th) {
-            return ["data" => [], "code" => 401, "success" => false, "error" => $th->getMessage()];
+            return ["status_code" => 401, "message" => "Unauthorized", "data" => [], "error" => $th->getMessage()];
         }
 
         return $tree;

@@ -766,6 +766,7 @@ class CampService
             $urlPortion = $this->getSeoBasedUrlPortion($topicNumber, $campNumber, $asOfTime, $isReview);
             return ('topic/' . $urlPortion);
         } catch (\Exception $th) {
+            Log::warning('CampService::getTopicCampUrl: ' . $th->getMessage());
             return "topic/$topicNumber/$campNumber";
         }
     }
@@ -808,6 +809,7 @@ class CampService
 
             return $topic_id_name . '/' . $camp_num_name;
         } catch (\Exception $th) {
+            Log::warning('CampService::getSeoBasedUrlPortion: ' . $th->getMessage());
             return "$topicNumber/$campNumber";
         }
     }
@@ -822,6 +824,7 @@ class CampService
                 ->orderBy('go_live_time', 'desc')->first();
             return $reviewCamp;
         } catch (\Exception $th) {
+            Log::warning('CampService::getReviewCamp: ' . $th->getMessage());
             return null;
         }
     }
@@ -898,6 +901,7 @@ class CampService
             }
             return self::sortSupportNodesByScore(self::sumSupportTreeScores($array));
         }catch(\Exception $th){
+            Log::warning('CampService::getSupportTree: ' . $th->getMessage());
             return [];
         }
     }
@@ -943,6 +947,7 @@ class CampService
             } 
             return $campSubscriptionsArr;
         } catch (\Exception $th) {
+            Log::warning('CampService::getTopicCampSubscriptions: ' . $th->getMessage());
             return [];
         }
     }

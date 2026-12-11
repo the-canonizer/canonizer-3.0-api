@@ -83,15 +83,17 @@ class CanonizerService implements ShouldQueue, ShouldBeUnique
 
     /**
      * Write the processed_jobs row from an in-process service result.
-     * An array with success === false is a failure; anything else is a success.
+     * An array with status_code >= 400 (tree envelope) or success === false
+     * (legacy shape, still used by TimelineService) is a failure.
      */
     private function recordResult($jobPayload, $result): void
     {
-        $failed = is_array($result) && array_key_exists('success', $result) && $result['success'] === false;
+        $failed = is_array($result)
+            && (((int) ($result['status_code'] ?? 200)) >= 400 || ($result['success'] ?? null) === false);
         ProcessedJob::create([
             'payload'   => $jobPayload,
             'status'    => $failed ? 'Failed' : 'Success',
-            'code'      => $failed ? (int) ($result['code'] ?? 500) : 200,
+            'code'      => $failed ? (int) ($result['status_code'] ?? $result['code'] ?? 500) : 200,
             'response'  => $failed || $result === null ? null : (is_string($result) ? $result : json_encode($result)),
             'topic_num' => $this->canonizerData['topic_num'],
         ]);
