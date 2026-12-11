@@ -26,7 +26,7 @@ class PassportClientSeeder extends Seeder
                 'id' => 6,
                 'user_id' => null,
                 'name' => 'Canonizer3_combined ClientCredentials Grant Client',
-                'secret' => $secret,
+                'secret' => \Illuminate\Support\Facades\Hash::make($secret),
                 'provider' => null,
                 'redirect' => '',
                 'personal_access_client' => 0,

@@ -9,7 +9,7 @@ class GetAllNamespacesApiTest extends TestCase
     public function testGetAllNamespacesApi()
     {
         print sprintf("Call the GetAllNamespaces Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

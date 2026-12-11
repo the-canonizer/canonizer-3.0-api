@@ -20,7 +20,7 @@ class TopicTagTest extends TestCase
      * validation
      */
     public function testTopicTagListApiWithEmptyFormData() {
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -40,7 +40,7 @@ class TopicTagTest extends TestCase
             "search_term" => "",
             "sort_by" => "",
         ];
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -61,7 +61,7 @@ class TopicTagTest extends TestCase
             "sort_by" => "asc",
         ];
         print sprintf("Test with valid values");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

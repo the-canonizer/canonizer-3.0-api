@@ -9,7 +9,7 @@ class GetPreferredTopicApiTest extends TestCase
     public function testGetPreferredTopicApi()
     {
         print sprintf("Call the get preferred Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -20,7 +20,7 @@ class GetPreferredTopicApiTest extends TestCase
     public function testGetPreferredTopicApiWithInvalidMetgod()
     {
         print sprintf("Call the get preferred Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -31,7 +31,7 @@ class GetPreferredTopicApiTest extends TestCase
     public function testGetPreferredTopicApiWithInvalidURL()
     {
         print sprintf("Call the get preferred Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

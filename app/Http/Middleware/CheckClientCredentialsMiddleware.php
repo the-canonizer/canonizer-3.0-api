@@ -1,93 +1,53 @@
 <?php
 namespace App\Http\Middleware;
+
 use App\Http\Resources\ErrorResource;
 use Closure;
-use Exception;
-use Laravel\Passport\Http\Middleware\CheckClientCredentials;
-use Laravel\Passport\Http\Middleware\CheckCredentials;
+use Illuminate\Http\Request;
+use Laravel\Passport\AccessToken;
+use Laravel\Passport\Contracts\ScopeAuthorizable;
 use Laravel\Passport\Exceptions\MissingScopeException;
-use Illuminate\Auth\AuthenticationException;
-use Laravel\Passport\TokenRepository;
-use Nyholm\Psr7\Factory\Psr17Factory;
+use Laravel\Passport\Http\Middleware\ValidateToken;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
-class CheckClientCredentialsMiddleware extends CheckCredentials
+/**
+ * Client-credentials guard (Passport 13 port of the old CheckCredentials subclass).
+ * Keeps the old responses: 403 JSON for a non-Bearer header, 403 ErrorResource for a bad token.
+ */
+class CheckClientCredentialsMiddleware extends ValidateToken
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
-     * @return mixed
-     */
-    public function handle($request, Closure $next, ...$scopes)
+    public function handle(Request $request, Closure $next, string ...$scopes): Response
     {
-        $psr = (new PsrHttpFactory(
-            new Psr17Factory,
-            new Psr17Factory,
-            new Psr17Factory,
-            new Psr17Factory
-        ))->createRequest($request);
-
         if (config('services.passport.bypass_client_credentials') && app()->environment('testing')) {
             return $next($request);
         }
-        try {
-            $authorizationHeader = $request->header('Authorization');
 
-            if (strpos($authorizationHeader, 'Bearer ') === 0) {
-                $tokenId = substr($authorizationHeader, 7);
-                
-                $tokenRepository = new TokenRepository();
-                $token = $tokenRepository->find($tokenId);
-            } else {
-                // Invalid authorization header
-                return response()->json(['message' => 'Invalid authorization header'], 403);
-            }
-            $psr = $this->server->validateAuthenticatedRequest($psr);
+        if (strpos((string) $request->header('Authorization'), 'Bearer ') !== 0) {
+            return response()->json(['message' => 'Invalid authorization header'], 403);
+        }
+
+        try {
+            $psr = $this->server->validateAuthenticatedRequest((new PsrHttpFactory)->createRequest($request));
+            $token = AccessToken::fromPsrRequest($psr);
         } catch (Throwable $e) {
-            $res = (object)[
+            $res = (object) [
                 "status_code" => 403,
                 "message"     => "",
                 "error"       => "Invalid token or expired token",
-                "data"        => NULL
+                "data"        => null,
             ];
             return (new ErrorResource($res))->response()->setStatusCode(403);
         }
-        
-        $this->validate($psr, $scopes);
+
+        $this->validate($token, ...$scopes);
 
         return $next($request);
     }
-        /**
-     * Validate token credentials.
-     *
-     * @param  \Laravel\Passport\Token  $token
-     * @return void
-     *
-     * @throws \Illuminate\Auth\AuthenticationException
-     */
-    protected function validateCredentials($token)
+
+    protected function validate(ScopeAuthorizable $token, string ...$scopes): void
     {
-        if (! $token) {
-            throw new AuthenticationException;
-        }
-    }
-    /**
-     * Validate token credentials.
-     *
-     * @param  \Laravel\Passport\Token  $token
-     * @param  array  $scopes
-     * @return void
-     *
-     * @throws \Laravel\Passport\Exceptions\MissingScopeException
-     */
-    protected function validateScopes($token, $scopes)
-    {
-        if (in_array('*', $token->scopes)) {
-            return;
-        }
         foreach ($scopes as $scope) {
             if ($token->cant($scope)) {
                 throw new MissingScopeException($scope);

@@ -11,7 +11,7 @@ class GetAllSocialMediaLinksApiTest extends TestCase
     {
         print sprintf("Call the GetAllSocialMediaLinks Api");
         
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

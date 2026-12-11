@@ -46,7 +46,7 @@ class NotifyIfTopicOrCampNotExistApiTest extends TestCase
     public function testNotifyIfTopicOrCampNotExistWithInvalidData()
     {
         print sprintf(" \n  Notify If Topic Or Camp Not Exist with Invalid details submitted %d %s", 400, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -58,7 +58,7 @@ class NotifyIfTopicOrCampNotExistApiTest extends TestCase
     public function testNotifyIfTopicOrCampNotExistWithValidData()
     {
         print sprintf(" \n  Notify If Topic Or Camp Not Exist with Valid details submitted %d %s", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -77,7 +77,7 @@ class NotifyIfTopicOrCampNotExistApiTest extends TestCase
     public function testNotifyIfStatementNotExistWithValidData()
     {
         print sprintf(" \n  Notify If Statement Not Exist with Valid details submitted %d %s", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -96,7 +96,7 @@ class NotifyIfTopicOrCampNotExistApiTest extends TestCase
     public function testNotifyIfThreadNotExistWithValidData()
     {
         print sprintf(" \n  Notify If Thread Not Exist with Valid details submitted %d %s", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -115,7 +115,7 @@ class NotifyIfTopicOrCampNotExistApiTest extends TestCase
     public function testNotifyIfNicknameNotExistWithValidData()
     {
         print sprintf(" \n  Notify If Nickname Not Exist with Valid details submitted %d %s", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

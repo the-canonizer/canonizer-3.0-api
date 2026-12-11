@@ -14,14 +14,14 @@
 
 <!-- Table of content -->
 # Objective
-This project is the unified API backend for Canonizer 3.0, migrated from Lumen to **Laravel 12** and updated for **PHP 8.4**. It consolidates the legacy `canonizer-service` (v1) and the original `canonizer-api` (v3) into a single, high-performance service that manages both MySQL (transactional data) and MongoDB (topic trees/timelines).
+This project is the unified API backend for Canonizer 3.0, migrated from Lumen to **Laravel 13** and updated for **PHP 8.4**. It consolidates the legacy `canonizer-service` (v1) and the original `canonizer-api` (v3) into a single, high-performance service that manages both MySQL (transactional data) and MongoDB (topic trees/timelines).
 
 <!-- About Project Section -->
 # About the Project
 A wiki system that solves the critical liabilities of Wikipedia. It solves petty "edit wars" by providing contributors the ability to create and join camps and present their views without having them immediately erased. It also provides ways to standardize definitions and vocabulary, especially important in new fields.
 
 ## Key Modernizations
-- **Framework**: Migrated from Lumen 8.x to Laravel 12.x. The move to Laravel 13 is blocked on Laravel Passport (see `docs/test-baseline.md`).
+- **Framework**: Migrated from Lumen 8.x to Laravel 13.x (Passport 13, Tinker 3; Build 2 M5, 2026-12-11).
 - **PHP Support**: Fully compatible with PHP 8.4 (using `AllowDynamicProperties` and updated type-hinting).
 - **Consolidation**: Unified `v1` and `v3` route namespaces into a single application.
 - **Dual Database Support**: seamless integration between MySQL and MongoDB.
@@ -73,7 +73,7 @@ These commands are **not in the Laravel schedule**. Run them from system cron (o
 | `php artisan tree:bot:all {asOfTime?} {--topic=*}` | Rebuild trees with AI-agent (bot) support excluded |
 | `php artisan elasticsearch:import [--force]` | Import into Elasticsearch. Cron-safe: takes a lock, skips when the index already has documents (use `--force` to rebuild), aborts on zero rows |
 
-Note: `app/Console/Kernel.php:43-46` still holds a Lumen-era `schedule()` method. Laravel 12 uses `bootstrap/app.php`; treat the Kernel one as stale.
+Note: `app/Console/Kernel.php:43-46` still holds a Lumen-era `schedule()` method. Laravel 13 uses `bootstrap/app.php`; treat the Kernel one as stale.
 
 <!-- About Setup Section -->
 # Getting Started
@@ -128,6 +128,8 @@ Note: `app/Console/Kernel.php:43-46` still holds a Lumen-era `schedule()` method
     php artisan passport:keys
     php artisan db:seed --class=PassportClientSeeder
     ```
+    **Deploying the Passport 13 upgrade (from Laravel 12):** client secrets are now stored hashed. (1) Back up `oauth_clients`. (2) Run `php artisan migrate` (adds `owner_*`, `redirect_uris`, `grant_types`; old columns stay). (3) Run `php artisan passport:hash` once; it cannot be undone, and password-grant login fails until it runs. (4) Key files: `oauth-private.key` 0600, `oauth-public.key` 0660 or tighter, or Passport throws. Passport's `/oauth/clients` JSON routes are no longer registered.
+
     The seeder (`database/seeders/PassportClientSeeder.php`) creates the password-grant client and the client-credentials client. Put their ids/secrets in `PASSPORT_PASSWORD_CLIENT_ID`, `PASSPORT_PASSWORD_CLIENT_SECRET` and `PASSPORT_CLIENT_CREDENTIALS_SECRET`.
 7. **Populate Topic Trees (MongoDB)**:
     ```sh
@@ -148,7 +150,7 @@ Verification endpoint (local): `http://127.0.0.1:8000/api/v3/canonizer/api/get-v
 <!-- Verification Process -->
 - **Verification Output**:
     ```json
-    { "version": "Laravel 12.x (PHP 8.4.x)" }
+    { "version": "Laravel 13.x (PHP 8.4.x)" }
     ```
 
 ## Contribution

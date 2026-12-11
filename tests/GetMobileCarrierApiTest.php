@@ -22,7 +22,7 @@ class GetMobileCarrierApiTest extends TestCase
     public function testGetMobileCarrierApi()
     {   
         print sprintf("\n Get mobile carrier ",200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

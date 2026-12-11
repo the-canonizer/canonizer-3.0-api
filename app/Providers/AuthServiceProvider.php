@@ -32,6 +32,8 @@ class AuthServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(now()->addMonths(7));
         Passport::personalAccessTokensExpireIn(now()->addMonths(6));
         Passport::enablePasswordGrant();
+        // Client ids are integers (bigIncrements in the oauth_clients migration).
+        Passport::$clientUuids = false;
 
         // Note: In Laravel 11, we may need to use a separate migrations or commands to manage scopes if needed.
 

@@ -60,7 +60,7 @@ class MetaTagsTest extends TestCase
     {
         $payload = [];
         print sprintf("\nTest without payload");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -77,7 +77,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest for static pages only");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -97,7 +97,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest for dynamic pages with valid data");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -113,7 +113,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest for dynamic pages only");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -133,7 +133,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest for page not found");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -153,7 +153,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest to check if page name is not alphabetic");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -173,7 +173,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest to check if topic_num & camp_num are not greater than zero");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -192,7 +192,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest to check if topic_num is not present");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -211,7 +211,7 @@ class MetaTagsTest extends TestCase
         ];
         print sprintf("\nTest to check if camp_num is not present");
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

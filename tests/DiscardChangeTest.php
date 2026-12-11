@@ -17,7 +17,7 @@ class DiscardChangeTest extends TestCase
     public function testDiscardChangeWithoutPayload()
     {
         $payload = [];
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $header = [
             'Accept' => 'application/json',
             'Authorization' => 'Bearer ' . $user->createToken('TestToken')->accessToken,
@@ -37,7 +37,7 @@ class DiscardChangeTest extends TestCase
             "id" => "",
             "type" => "",
         ];
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $header = [
             'Accept' => 'application/json',
             'Authorization' => 'Bearer ' . $user->createToken('TestToken')->accessToken,
@@ -57,7 +57,7 @@ class DiscardChangeTest extends TestCase
             "id" => 123,
             "type" => "HelloWorld",
         ];
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $header = [
             'Accept' => 'application/json',
             'Authorization' => 'Bearer ' . $user->createToken('TestToken')->accessToken,
@@ -77,7 +77,7 @@ class DiscardChangeTest extends TestCase
             "id" => 123,
             "type" => "statement",
         ];
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $header = [
             'Accept' => 'application/json',
             'Authorization' => 'Bearer ' . $user->createToken('TestToken')->accessToken,

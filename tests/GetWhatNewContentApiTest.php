@@ -10,7 +10,7 @@ class GetWhatNewContentApiTest extends TestCase
     public function testGetWhatNewContentApi()
     {
         print sprintf("Call the GetWhatNewContent Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

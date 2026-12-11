@@ -15,7 +15,7 @@ class GetCampRecordApiTest extends TestCase
     public function testGetCampRecordApiWithEmptyFormData()
     {
         print sprintf("Test with empty form data");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -38,7 +38,7 @@ class GetCampRecordApiTest extends TestCase
             'as_of_date' => ""
         ];
         print sprintf("Test with empty values");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -62,7 +62,7 @@ class GetCampRecordApiTest extends TestCase
             'as_of' => "default"
         ];
         print sprintf("\n get camp record ", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -86,7 +86,7 @@ class GetCampRecordApiTest extends TestCase
         ];
 
         print sprintf("Test with invalid values");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -109,7 +109,7 @@ class GetCampRecordApiTest extends TestCase
         ];
 
         print sprintf("Test with invalid values");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -133,7 +133,7 @@ class GetCampRecordApiTest extends TestCase
             'as_of' => "default"
         ];
         print sprintf("\n Test News Feed API Response ", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -151,7 +151,7 @@ class GetCampRecordApiTest extends TestCase
             'as_of' => "default"
         ];
         print sprintf("\n Test News Feed API Not Found Response ", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

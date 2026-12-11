@@ -14,7 +14,7 @@ class GetAgreeSupportersListApiTest extends TestCase
     public function testAgreeSupportersApiWithEmptyFormData()
     {
         print sprintf("Test with empty form data \n");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -37,7 +37,7 @@ class GetAgreeSupportersListApiTest extends TestCase
             "type"=> ""
         ];
         print sprintf("Test with empty values \n");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -60,7 +60,7 @@ class GetAgreeSupportersListApiTest extends TestCase
             "type"=> "statemesnt"
         ];
         print sprintf("Test with id that dose not exist \n");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

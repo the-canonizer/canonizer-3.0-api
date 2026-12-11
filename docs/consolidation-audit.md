@@ -201,6 +201,29 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
 - Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.
 
+## Build 2 milestone 5: Laravel 12 to 13 (2026-12-11)
+
+Checked on Packagist 2026-12-11: `laravel/passport` v13.13.0 (2026-12-07) allows Laravel ^12|^13, so the upgrade is not blocked.
+
+| Package | Before | After |
+|---|---|---|
+| laravel/framework | ^12.0 (12.77.0) | ^13.0 (13.46.0) |
+| laravel/passport | ^12.0 (12.4.3) | ^13.0 |
+| laravel/tinker | ^2.9 (2.11.1) | ^3.0 |
+
+Socialite, laravel-mongodb, activitylog, ignition, sail and collision already allowed 13 and were not bumped. `composer update` ran without `COMPOSER_NO_SECURITY_BLOCKING`; `composer audit --locked`: no advisories.
+
+Passport 13 changes:
+- `App\Models\User` implements `Laravel\Passport\Contracts\OAuthenticatable`.
+- `Passport::$clientUuids = false` in `AuthServiceProvider` (client ids stay integers).
+- `CheckClientCredentialsMiddleware` extends `ValidateToken` (was `CheckCredentials`); same 403 responses and testing-only bypass.
+- Client secrets are hashed: `PassportClientSeeder` and test fixtures store `Hash::make()`. **Deploy:** back up `oauth_clients`, migrate, then run `php artisan passport:hash` once (irreversible). Decision (person, 2026-12-11): option 1, upgrade with this step and the migration.
+- Migration `2026_12_11_000000_add_passport_13_columns_to_oauth_clients_table`: adds nullable `owner_type`/`owner_id`, `redirect_uris`, `grant_types`; makes `redirect` nullable and `personal_access_client`/`password_client` default false, because Passport 13 stops writing those once the new columns exist. Nothing dropped; `oauth_personal_access_clients` is kept but no longer read.
+- `createToken()` now needs a saved user: 13 test files changed `User::factory()->make()` to `create()` (test-only; app code always has a saved user).
+- Passport #1912 (a client-credentials token resolving a user with the same id): pinned by `PassportUpgradeGuardTest`; holds through `TokenGuard` + `hasGrantType('client_credentials')`.
+- Passport's `/oauth/clients` JSON API routes are no longer registered. Not checked against the frontend repo.
+- Laravel 13 framework upgrade guide: not read in full; the full suite is the check.
+
 ## Build 2 milestone 4: response-shape items D5–D10, D13 (2026-12-11)
 
 No frontend-team decision is recorded in this repo (searched `docs/*.md`, `README.md`). Per the build rules, items that would change a public success shape are **Needs decision** and get no code change. Only internal defects were fixed.

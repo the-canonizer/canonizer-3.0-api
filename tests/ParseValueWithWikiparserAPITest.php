@@ -11,7 +11,7 @@ class ParseValueWithWikiparserAPITest extends TestCase
         print sprintf("Test with empty form data");
         // $response = $this->call('POST', '/api/v3/parse-camp-statement', []);
 
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -30,7 +30,7 @@ class ParseValueWithWikiparserAPITest extends TestCase
             'value' => '',
         ];
         print sprintf("Test with empty values");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -49,7 +49,7 @@ class ParseValueWithWikiparserAPITest extends TestCase
             'value' => 'string to be parsed',
         ];
         print sprintf("\n Parse value ", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -67,7 +67,7 @@ class ParseValueWithWikiparserAPITest extends TestCase
             'value' => '',
         ];
         print sprintf("\n  Parse value API Response ", 200, PHP_EOL);
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

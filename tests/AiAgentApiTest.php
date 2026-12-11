@@ -220,7 +220,7 @@ class AiAgentApiTest extends TestCase
         $id = 990001;
         $secret = 'test-only-' . bin2hex(random_bytes(8));
         DB::table('oauth_clients')->updateOrInsert(['id' => $id], [
-            'name' => 'Bot test password client', 'secret' => $secret, 'provider' => 'users',
+            'name' => 'Bot test password client', 'secret' => \Illuminate\Support\Facades\Hash::make($secret), 'provider' => 'users',
             'redirect' => 'http://localhost', 'personal_access_client' => 0, 'password_client' => 1,
             'revoked' => 0, 'created_at' => now(), 'updated_at' => now(),
         ]);

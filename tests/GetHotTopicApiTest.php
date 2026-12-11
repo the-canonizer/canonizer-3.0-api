@@ -9,7 +9,7 @@ class GetHotTopicApiTest extends TestCase
     public function testGetHotTopicApi()
     {
         print sprintf("Call the get Hot Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -20,7 +20,7 @@ class GetHotTopicApiTest extends TestCase
     public function testGetHotTopicApiWithInvalidMetgod()
     {
         print sprintf("Call the get Hot Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';
@@ -31,7 +31,7 @@ class GetHotTopicApiTest extends TestCase
     public function testGetHotTopicApiWithInvalidURL()
     {
         print sprintf("Call the get Hot Topic Api");
-        $user = User::factory()->make();
+        $user = User::factory()->create();
         $token = $user->createToken('TestToken')->accessToken;
         $header = [];
         $header['Accept'] = 'application/json';

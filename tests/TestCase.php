@@ -79,20 +79,15 @@ abstract class TestCase extends BaseTestCase
                 ->exists();
             
             if (!$clientExists) {
-                $clientId = DB::connection($passportConn)->table('oauth_clients')->insertGetId([
+                DB::connection($passportConn)->table('oauth_clients')->insert([
                     'name' => 'Test Personal Access Client',
-                    'secret' => 'e8he2UnDY8wxrg5hRpmiN85Ihhy2EkYyKIbE3fcK',
+                    // Passport 13 stores hashed client secrets.
+                    'secret' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(40)),
                     'provider' => 'users',
                     'redirect' => 'http://localhost',
                     'personal_access_client' => 1,
                     'password_client' => 0,
                     'revoked' => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                DB::connection($passportConn)->table('oauth_personal_access_clients')->insert([
-                    'client_id' => $clientId,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Laravel\Passport\HasApiTokens;
+use Laravel\Passport\Contracts\OAuthenticatable;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Auth\Access\Authorizable;
@@ -95,7 +96,7 @@ use Google_Client;
  *      )
  * )
 */
-class User extends Model implements AuthenticatableContract, AuthorizableContract
+class User extends Model implements AuthenticatableContract, AuthorizableContract, OAuthenticatable
 {
     use Authenticatable, HasApiTokens , Authorizable, HasFactory;
 

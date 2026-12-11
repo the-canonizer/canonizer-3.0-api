@@ -202,7 +202,7 @@ None. No test failed, so no test in a file that existed at `5fdd6f2b` fails now.
 - M16 review, Important: `NicknameController` imports `UpdateNickNameRequest` but the file is `UpdateNicknameRequest.php`; probably a 500 on case-sensitive (Linux) file systems. macOS tests cannot catch it.
 - M16 review, Important: any logged-in user can start `v1/tree/all`, `timeline/all`, `adding-specific-topic` full rebuilds.
 - M16 review, Important: M16 part 3 (input validation, 400 vs 422) not done; a client secret is still in `resources/lang/en/testSample.php`.
-- Laravel 13 upgrade blocked on Passport (M15); `composer.lock` is git-ignored, so audited versions are not pinned.
+- ~~Laravel 13 upgrade blocked on Passport (M15)~~ Done in Build 2 M5 (Laravel 13.46.0, Passport 13); `composer.lock` is tracked since Build 2 M3.
 - Test data: the suite leaves rows in the test database (for example `ClientCredentialsRouteTest`); `EditCampRecordApiTest` depends on such data.
 - Only one full run was done; it was not repeated to check for flaky tests.
 

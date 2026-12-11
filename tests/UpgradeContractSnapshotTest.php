@@ -26,7 +26,7 @@ class UpgradeContractSnapshotTest extends TestCase
             ['id' => trans('testSample.user_ids.normal_user.user_3.client_id')],
             [
                 'name' => 'Test Password Client',
-                'secret' => $secret,
+                'secret' => \Illuminate\Support\Facades\Hash::make($secret),
                 'provider' => 'users',
                 'redirect' => 'http://localhost',
                 'personal_access_client' => 0,
