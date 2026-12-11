@@ -10,6 +10,8 @@ use App\Models\Tag;
 use App\Facades\Aws;
 use App\Models\Camp;
 use App\Facades\Util;
+use App\Facades\Repositories\TreeRepositoryFacade;
+use App\Facades\Services\TreeServiceFacade;
 use App\Models\Topic;
 use App\Models\Support;
 use App\Helpers\Helpers;
@@ -2753,16 +2755,12 @@ class TopicController extends Controller
         try {
             Topic::where('topic_num', $topicNum)->update(['is_disabled' => 1]);
 
-            // Remove from canonizer-service MongoDB if configured
-            $appURL = env('CS_APP_URL');
-            $apiToken = env('API_TOKEN');
-            if (!empty($appURL) && !empty($apiToken)) {
-                $endpoint = $appURL . '/api/v1/tree/delete';
-                $headers = [
-                    'Content-Type:application/x-www-form-urlencoded',
-                    'X-Api-Token:' . $apiToken,
-                ];
-                Util::execute('POST', $endpoint, $headers, http_build_query(['topic_num' => $topicNum]));
+            // Remove the topic's stored trees in-process (audit S3). A tree failure must not
+            // undo or fail the delete, as with the old service call.
+            try {
+                TreeRepositoryFacade::deleteTreesByTopic((int) $topicNum);
+            } catch (\Throwable $e) {
+                Log::error('deleteTopic: tree removal failed for topic ' . $topicNum . ': ' . $e->getMessage());
             }
 
             return $this->resProvider->apiJsonResponse(200, 'Topic deleted', ['topic_num' => (int) $topicNum], '');
@@ -2797,7 +2795,15 @@ class TopicController extends Controller
 
         try {
             Topic::where('topic_num', $topicNum)->update(['is_disabled' => 0]);
-            return $this->resProvider->apiJsonResponse(200, 'Topic restored. Run tree:all on the canonizer-service to re-index.', ['topic_num' => (int) $topicNum], '');
+
+            // Rebuild the tree in-process (same call as tree:all). Logged, not fatal.
+            try {
+                TreeServiceFacade::upsertTree((int) $topicNum, 'blind_popularity', time());
+            } catch (\Throwable $e) {
+                Log::error('restoreTopic: tree rebuild failed for topic ' . $topicNum . ': ' . $e->getMessage());
+            }
+
+            return $this->resProvider->apiJsonResponse(200, 'Topic restored', ['topic_num' => (int) $topicNum], '');
         } catch (Exception $e) {
             return $this->resProvider->apiJsonResponse(400, 'Failed to restore topic', '', $e->getMessage());
         }

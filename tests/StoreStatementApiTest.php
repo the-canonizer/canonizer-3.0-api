@@ -19,6 +19,8 @@ class StoreStatementApiTest extends TestCase
         \Illuminate\Support\Facades\Event::fake();
         \App\Facades\GetPushNotificationToSupporter::shouldReceive('pushNotificationToSupporter')->andReturnNull();
         \App\Facades\GetPushNotificationToSupporter::shouldReceive('pushNotificationOnObject')->andReturnNull();
+        // The sole-supporter path now goes live immediately (dev 55ab04ef) and builds a message for subscribers.
+        \App\Facades\GetPushNotificationToSupporter::shouldReceive('getMessageData')->andReturnNull();
         \App\Facades\PushNotification::shouldReceive('sendPushNotification')->andReturnNull();
     }
     
@@ -232,6 +234,13 @@ class StoreStatementApiTest extends TestCase
         $nickname = \App\Models\Nickname::factory()->create(['user_id' => $user->id]);
         $topic = \App\Models\Topic::factory()->create();
         $camp = \App\Models\Camp::factory()->create(['topic_num' => $topic->topic_num, 'camp_num' => 1]);
+        // Another supporter keeps the change in its grace period; a sole supporter's
+        // change now goes live at once (dev 55ab04ef).
+        $other = \App\Models\Nickname::factory()->create(['user_id' => User::factory()->create()->id]);
+        \App\Models\Support::factory()->create([
+            'topic_num' => $topic->topic_num, 'camp_num' => 1,
+            'nick_name_id' => $other->id, 'delegate_nick_name_id' => 0, 'end' => 0,
+        ]);
 
         $validData = [
             "topic_num" => $topic->topic_num,

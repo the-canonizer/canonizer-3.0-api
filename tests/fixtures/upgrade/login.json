@@ -12,14 +12,15 @@
             "email": "string",
             "first_name": "string",
             "id": "int",
-            "is_admin": "null",
+            "is_admin": "bool",
             "join_time": "int",
             "last_name": "string",
             "middle_name": "string",
             "mobile_verified": "int",
             "phone_number": "string",
             "private_flags": "null",
-            "profile_picture": "null"
+            "profile_picture": "null",
+            "type": "string"
         }
     },
     "error": "null",

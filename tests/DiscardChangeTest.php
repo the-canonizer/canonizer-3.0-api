@@ -103,6 +103,13 @@ class DiscardChangeTest extends TestCase
             'parent_camp_num' => 0,
             'submitter_nick_id' => $nickname->id
         ]);
+        // Another supporter keeps the change in its grace period; a sole supporter's
+        // change now goes live at once and cannot be discarded (dev 55ab04ef).
+        $other = Nickname::factory()->create(['user_id' => User::factory()->create()->id]);
+        \App\Models\Support::factory()->create([
+            'topic_num' => $topic->topic_num, 'camp_num' => $camp->camp_num,
+            'nick_name_id' => $other->id, 'delegate_nick_name_id' => 0, 'end' => 0,
+        ]);
 
         $validData = [
             "topic_num" => $topic->topic_num,

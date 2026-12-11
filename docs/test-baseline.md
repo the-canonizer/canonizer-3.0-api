@@ -203,6 +203,14 @@ None. No test failed, so no test in a file that existed at `5fdd6f2b` fails now.
 - M16 review, Important: any logged-in user can start `v1/tree/all`, `timeline/all`, `adding-specific-topic` full rebuilds.
 - M16 review, Important: M16 part 3 (input validation, 400 vs 422) not done; a client secret is still in `resources/lang/en/testSample.php`.
 - Laravel 13 upgrade blocked on Passport (M15); `composer.lock` is git-ignored, so audited versions are not pinned.
-- Milestone 4 part 3 (`deleteTopic`/`restoreTopic`, audit S3) blocked on merging `origin/development`.
 - Test data: the suite leaves rows in the test database (for example `ClientCredentialsRouteTest`); `EditCampRecordApiTest` depends on such data.
 - Only one full run was done; it was not repeated to check for flaky tests.
+
+## Build 2, milestone 1: merge origin/development, deleteTopic/restoreTopic in-process (2026-12-11)
+- Merged `origin/development` (25 commits: #1405, #1410-#1413) as `617d89b8`, local only. `git rev-list --count HEAD..origin/development` = 0.
+- Full suite after the merge and fixes: **585 tests, 3045 assertions, 0 failures** (was 573 at `afb1724b`).
+- New: `AdminTopicTreeInProcessTest` (7), `TreeRepositoryDeleteTest` (1, real Mongo `canonizer_testing`), `TopicViewCountListenerTest` (4). Against the merge-commit code, 6 of them failed as expected; the 4 listener tests passed because the listener came with the merge.
+- The merge broke 5 existing tests, all from upstream behaviour changes; the tests were updated, not the code:
+  - dev `55ab04ef` (a sole supporter's change goes live at once): `StoreStatementApiTest` mock now allows `getMessageData`; `testCreateStatementInGracePeriodWithValidData` and `DiscardChangeTest::testDiscardChangeForStatementWithValidData` add a second supporter so the change stays in grace.
+  - dev `6fbd9f99` (`type` added, `is_admin` derived as bool): `tests/fixtures/upgrade/login.json` regenerated.
+- Test MySQL runs in the Docker container `canonizer-test-mysql` (127.0.0.1:33306). On 2026-12-11 Docker Desktop's engine returned HTTP 500 until it was restarted.

@@ -109,4 +109,15 @@ class TreeRepository implements TreeInterface
         }
     }
 
+
+    /**
+     * Delete every stored tree (all algorithms and as-of dates) for a topic.
+     * Replaces the old canonizer-service POST /api/v1/tree/delete.
+     *
+     * @return int number of tree documents removed
+     */
+    public function deleteTreesByTopic(int $topicNum): int
+    {
+        return (int) Tree::where('topic_id', $topicNum)->delete();
+    }
 }
