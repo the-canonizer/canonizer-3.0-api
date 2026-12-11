@@ -146,7 +146,7 @@ Lock changes (29 packages, before → after):
 
 ## Milestone 16: security check (2026-12-07)
 - `composer audit` (laravel/framework v12.75.0): "No security vulnerability advisories found." Nothing to fix or document.
-- `composer.lock` is still git-ignored (`.gitignore`), so this result is only repeatable with the same resolved versions. Committing the lock file waits on a person's decision.
+- `composer.lock` was git-ignored at M16; it is tracked since Build 2 M3 (audit clean, see `docs/consolidation-audit.md`).
 - `composer dump-autoload`: no psr-4 warnings (wiki_parser plugins/interfaces are loaded by `require_once` in `wikiParser.php` and are excluded from the classmap).
 - Not done in M16: input validation for the controllers without validators; the shared test client secret in `resources/lang/en/testSample.php`. Both done in Build 2 M3 (400 + `ErrorResource` chosen; secret removed, see `docs/consolidation-audit.md`).
 

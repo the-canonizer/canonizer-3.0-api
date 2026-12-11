@@ -223,7 +223,8 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - The shared Passport client secret was removed from `resources/lang/en/testSample.php`; tests now generate a random secret. `NoHardcodedSecretsTest` also scans `resources/lang`.
 - **A person must rotate:** the AWS key that exists in git history, and the Passport client 2 secret that was in `testSample.php`, anywhere it was ever real. Git history is not rewritten.
 
-**composer.lock:** still git-ignored. `composer audit --locked` reported 17 advisories in 3 packages (`laravel/framework` <12.77.0, `mongodb/laravel-mongodb` <5.12.2, `predis/predis` ≤3.7.0, needs a major bump). Tracking the lock and upgrading waits on a person's approval.
+**composer.lock:** now tracked (removed from `.gitignore`). Approved upgrades: `laravel/framework` 12.75.0 → 12.77.0 (constraint still `^12.0`, D-014), `mongodb/laravel-mongodb` 5.8.2 → 5.13.1, `predis/predis` 2.4.1 → 3.8.0 (`composer.json` `^2.2` → `^3.0`), plus Symfony/guzzle patch bumps pulled by `-W`. `composer audit --locked`: no advisories (was 17 in 3 packages). Full suite: 622 tests, 0 failures after the update.
+- Risk: the test suite does not exercise a live Redis connection, so check predis 3 against Redis on staging before deploying.
 
 ## Build 2 milestone 2: service-only routes (2026-12-11)
 

@@ -22,7 +22,6 @@ yarn-error.log
 /.vscode
 
 # Custom Canonizer Ignores
-/composer.lock
 /.editorconfig
 /.styleci.yml
 /database/mysql-data/
