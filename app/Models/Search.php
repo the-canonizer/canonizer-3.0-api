@@ -205,15 +205,17 @@ class Search extends Model
 
     public static function advanceTopicFilterByNickname($nickIds, $query)
     {
+        // Ids are cast and bound, never pasted into SQL text (Build 3 M1).
+        $nickIds = array_map('intval', (array) $nickIds);
+        $supporters = DB::table('support')
+            ->select('topic_num')
+            ->whereIn('nick_name_id', $nickIds)
+            ->where('end', 0)
+            ->where('camp_num', 1);
+
         $results = DB::table('topic as t')
             ->select('t.topic_num', 't.topic_name', 't.id')
-            ->join(DB::raw('(
-                    SELECT topic_num 
-                    FROM support 
-                    WHERE nick_name_id IN (' . implode(',', $nickIds) . ')
-                    AND end = 0 
-                    AND camp_num = 1
-                ) AS s'), 't.topic_num', '=', 's.topic_num')
+            ->joinSub($supporters, 's', 't.topic_num', '=', 's.topic_num')
             ->join(DB::raw('(
                     SELECT topic_num,
                         MAX(go_live_time) AS live_time
@@ -236,6 +238,7 @@ class Search extends Model
 
     public static function advanceCampFilterByNickname($nickIds, $query)
     {
+        $nickIds = array_map('intval', (array) $nickIds);
         // Fetch distinct topic numbers first to reduce redundant queries
         $topicNums = Topic::whereIn("topic_num", function ($subquery) use ($nickIds) {
             $subquery->select("topic_num")

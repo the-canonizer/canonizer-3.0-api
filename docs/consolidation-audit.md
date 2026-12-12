@@ -201,6 +201,36 @@ From the repo alone I can't tell where the deployed `CS_APP_URL` points. Either 
 - Limit: the lock is per host; two hosts sharing one cluster can still run concurrently.
 - Not done: scheduling the import; moving the ES `env()` reads to `config/services.php` (D-003) — left for hardening.
 
+## Build 3 M1: raw SQL audit (2026-12-12)
+
+`POST /api/v3/search-filter` (`type=nickname`) pasted `nick_ids` into SQL text. Fixed: `SearchFilterRequest` adds `'nick_ids.*' => 'integer'` (400 envelope, D-049), and `Search::advanceTopicFilterByNickname` uses a bound `joinSub(...)->whereIn(...)`; both nickname filters cast ids with `intval`. Test: `tests/SearchFilterNickIdsValidationTest.php` (failed first: 500 with a MySQL syntax error from the payload).
+Behaviour change: `type=nickname` with no `nick_ids` used to build `IN ()` (500); it now returns 200 with empty lists.
+
+Method: grep of `app/` for `DB::raw|whereRaw|selectRaw|orderByRaw|havingRaw|DB::select|DB::statement` with `$var`, concatenation or `implode`. Lines that pass `?` bindings are left out. Only the hits marked "traced" had their input followed to a route; the rest were classified by the variable's name and nearby code, so re-check them before relying on the risk.
+
+| file:line | Input source | Route | Risk | Status |
+|---|---|---|---|---|
+| `app/Models/Search.php:206-216` | request `nick_ids` (traced) | `POST v3/search-filter` (no auth) | Critical | **Fixed (Build 3 M1)** |
+| `app/Models/Nickname.php:283`, used at `:304-305` | `$_REQUEST['namespace']` overrides the argument, then pasted into `DB::select` at `:310` (traced) | any request that triggers supporter notifications: `Util.php:389`, `CampForum.php:63`, `:336`, `GetPushNotificationToSupporter.php:48`, `NotifySupportersListner.php:89` | High | Open |
+| `app/Models/Nickname.php:402-403`, run at `:408` | `$namespace` from request `namespace` (`ProfileController.php:709`, traced) | `GET v3/user/supports/{id}` (`routes/api.php:114`, `client` middleware) | High | Open |
+| `app/Models/Nickname.php:285-286`, `:384-385` | `asofdate` via `strtotime` → int | same as above | Low (int after `strtotime`) | Open |
+| `app/Helpers/TopicSupport.php:716`, `:721` | `$id` route parameter of `user/all-supported-camps/{id}` (`ProfileController.php:633-639`, traced); only gated by `User::getUserById($id)`, which MySQL may match with a loose string | `GET v3/user/all-supported-camps/{id}` (`client`) | Medium | Open |
+| `app/Helpers/Helpers.php:221`, `:227` | `implode` of nickname ids loaded from DB for the signed-in user | internal values | Low (same implode/IN pattern, values are DB ints, not request input) | Open |
+| `app/Helpers/Helpers.php:224`, `:226`, `:229` | `$liveRecord->id`, `time()` | internal | Low | Open |
+| `app/Models/Camp.php:384`, `:400`, `:734`, `:987`, `:1033` | `$topicNum`/`$topicnum`, `$asOfDate` (`strtotime` int) | topic/camp endpoints; not traced | Medium until traced | Open |
+| `app/Models/Algorithm.php:448-453`, `:543`, `:547`, `:554` | `$topicNumber`, `$campNumber`, `$nickNameId`, `$asOfTime` | tree/score paths; not traced | Medium until traced | Open |
+| `app/Models/Algorithm.php:597`, `:605`, `:625` | `$asOfTime`, `$topicNumber` | not traced | Medium until traced | Open |
+| `app/Models/Support.php:107`; `app/Models/TopicSupport.php:66`, `:102`, `:108` | `$as_of_time` | not traced | Medium until traced | Open |
+| `app/Models/Support.php:555` | `$query` string built above it; not traced | not traced | Medium until traced | Open |
+| `app/Models/Topic.php:382` | `time()` | internal | Low | Open |
+| `app/Helpers/SupportAndScoreCount.php:36`, `:101`, `:190`, `:264`, `:414`, `:423` | `$asOfTime`, `$topicNum` | not traced | Medium until traced | Open |
+| `app/Services/Api/v1/CampService.php:351`, `:422`, `:718`, `:725`, `:850`, `:915` | `$asOfTime` | not traced | Medium until traced | Open |
+| `app/Services/Api/v1/CampService.php:567`, `:572`, `:578`, `:657`, `:745` | `"$sql $sql2"` built from topic/camp/nick numbers; `$topicnum`, `$topicNumber` | not traced | Medium until traced | Open |
+| `app/Console/Commands/CreateTopicTimelineCommand.php:150`, `:207`, `:321`, `:378` | console arguments | none (artisan) | Low | Open, not read |
+
+Recommended next fix (not in this milestone): bind `namespace` in `Nickname.php` (cast to int) and `$userId` in `TopicSupport.php:716/721` (`DB::select('CALL user_support(?, ?)', [...])`). Neither is the implode/IN pattern, so both stay Open here.
+
+
 ## Build 2 milestone 5: Laravel 12 to 13 (2026-12-11)
 
 Checked on Packagist 2026-12-11: `laravel/passport` v13.13.0 (2026-12-07) allows Laravel ^12|^13, so the upgrade is not blocked.

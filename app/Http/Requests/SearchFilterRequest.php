@@ -9,6 +9,7 @@ class SearchFilterRequest extends ApiFormRequest
         return [
             'type' => 'required|string',
             'nick_ids' => 'nullable|array',
+            'nick_ids.*' => 'integer',
             'page_number' => 'nullable|integer|min:1',
             'page_size' => 'nullable|integer|min:1',
             'score' => 'nullable|numeric',
