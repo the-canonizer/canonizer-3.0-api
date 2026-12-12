@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 use App\Models\Nickname;
 use App\Models\Topic;
@@ -10,6 +12,8 @@ use App\Models\Statement;
 
 class DiscardChangeTest extends TestCase
 {
+    use DatabaseTransactions;
+
     /**
      * Check Api without payload
      * validation

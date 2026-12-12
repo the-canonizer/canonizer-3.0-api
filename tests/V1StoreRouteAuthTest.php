@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 use App\Services\Api\v1\TimelineService;
 use App\Services\Api\v1\TreeService;
@@ -14,6 +16,8 @@ use Mockery;
  */
 class V1StoreRouteAuthTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected function setUp(): void
     {
         parent::setUp();

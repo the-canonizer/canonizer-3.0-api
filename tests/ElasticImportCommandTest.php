@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Repository\Search\SearchSyncRepository;
 use App\Services\Search\ElasticIndexDefinition;
 use App\Services\Search\ElasticIndexGateway;
@@ -9,6 +11,8 @@ use Illuminate\Support\Collection;
 
 class FakeElasticIndexGateway implements ElasticIndexGateway
 {
+    use DatabaseTransactions;
+
     public array $calls = [];
     public function __construct(public bool $exists = false, public int $count = 0) {}
     public function exists(string $index): bool { $this->calls[] = ['exists']; return $this->exists; }

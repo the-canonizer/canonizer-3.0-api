@@ -2,8 +2,12 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 class TreeStoreApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
     /**
      * Check Api with empty form data
      * validation

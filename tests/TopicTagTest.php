@@ -2,10 +2,14 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 class TopicTagTest extends TestCase
 {
+    use DatabaseTransactions;
+
     /**
      * A basic test example.
      *

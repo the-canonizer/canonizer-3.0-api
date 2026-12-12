@@ -15,11 +15,13 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\CleansMongoTestData;
 
 /** Milestone 7: exclude_bots (port of canonizer-service 0b3d054). */
 class BotScoreExclusionTest extends TestCase
 {
     use DatabaseTransactions;
+    use CleansMongoTestData;
 
     private int $topicNum;
     private int $t;
@@ -28,8 +30,10 @@ class BotScoreExclusionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->t = time() - 10000;
+        // At least 2 days back so a past asofdate (MySQL path) still sees every fixture row.
+        $this->t = strtotime('today') - 2 * 86400;
         $this->topicNum = random_int(900000, 999999);
+        $this->registerMongoTopic($this->topicNum);
         $this->name = 'BotExcl ' . $this->topicNum;
         Topic::factory()->create(['topic_num' => $this->topicNum, 'topic_name' => $this->name, 'go_live_time' => $this->t - 1000, 'submit_time' => $this->t - 1000, 'grace_period' => 0, 'objector_nick_id' => null]);
         $this->camp(1, 'Agreement', 0);
@@ -153,16 +157,31 @@ class BotScoreExclusionTest extends TestCase
         $this->assertEquals($this->tree(), $legacy);
     }
 
+    private function topicScore($response): mixed
+    {
+        $response->assertOk();
+        $row = collect($response->json('data.topic'))->firstWhere('topic_id', $this->topicNum)
+            ?? collect($response->json('data.topic'))->firstWhere('topic_num', $this->topicNum);
+        $this->assertNotNull($row, 'fixture topic missing: ' . $response->getContent());
+        return $row['topic_score'];
+    }
+
+    /** Endpoint-level: no flag takes the Mongo path, exclude_bots=1 the MySQL path. */
     public function test_topic_getall_exclude_bots(): void
     {
         $this->humanAndBot();
-        // Endpoint accepts the flag; score checked on the service getAll uses (fixture topic
-        // is not returned by the endpoint in the test DB: cause not yet found).
-        $this->getAll(['exclude_bots' => 1])->assertOk();
-        $rows = fn () => collect([(object) ['topic_num' => $this->topicNum, 'camp_num' => 1, 'title' => $this->name, 'go_live_time' => $this->t, 'support' => 0]]);
-        $service = new \App\Services\Api\v1\TopicService();
-        $this->assertEquals(1, $service->sortTopicsBasedOnScore($rows(), 'blind_popularity', time(), 'home', true)[0]->topic_score);
-        $this->assertEquals(2, $service->sortTopicsBasedOnScore($rows(), 'blind_popularity', time())[0]->topic_score);
+        (new TreeService())->upsertTree($this->topicNum, 'blind_popularity', time());
+        $this->assertEquals(2, $this->topicScore($this->getAll()));
+        $this->assertEquals(1, $this->topicScore($this->getAll(['exclude_bots' => 1])));
+    }
+
+    /** Same check without Mongo: a past asofdate sends both calls down the MySQL path. */
+    public function test_topic_getall_exclude_bots_db_path(): void
+    {
+        $this->humanAndBot();
+        $past = strtotime('yesterday') + 12 * 3600;
+        $this->assertEquals(2, $this->topicScore($this->getAll(['asofdate' => $past])));
+        $this->assertEquals(1, $this->topicScore($this->getAll(['asofdate' => $past, 'exclude_bots' => 1])));
     }
 
     public function test_topic_getall_unchanged(): void

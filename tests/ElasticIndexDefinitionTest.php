@@ -2,12 +2,16 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Helpers\ElasticSearch;
 use App\Services\Search\ElasticIndexDefinition;
 use ReflectionClass;
 
 class ElasticIndexDefinitionTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private function props(): array
     {
         return ElasticIndexDefinition::create()['body']['mappings']['properties'];

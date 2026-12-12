@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use Database\Factories\UserFactory;
 use Faker\Factory as FakerFactory;
 
@@ -13,6 +15,8 @@ use Faker\Factory as FakerFactory;
  */
 class UserFactoryEmailUniquenessTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function testFactoryEmailDoesNotRepeatAcrossRuns()
     {
         // Two generators with the same seed stand in for two separate runs.

@@ -2,11 +2,15 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 
 class GetAgreeSupportersListApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
    /**
      * Check Api with empty form data
      * validation

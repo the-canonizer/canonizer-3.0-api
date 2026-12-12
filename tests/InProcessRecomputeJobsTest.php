@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Facades\Util;
 use App\Jobs\CanonizerService;
 use App\Jobs\TimelineJob;
@@ -18,6 +20,8 @@ use Mockery;
  */
 class InProcessRecomputeJobsTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private const TOPIC = 999999401;
 
     protected function setUp(): void

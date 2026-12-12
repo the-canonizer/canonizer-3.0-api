@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use Laravel\Passport\ClientRepository;
 
 /**
@@ -11,6 +13,8 @@ use Laravel\Passport\ClientRepository;
  */
 class ClientCredentialsRouteTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private $previousBypass;
 
     protected function setUp(): void

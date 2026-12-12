@@ -2,9 +2,13 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 class GetPreferredTopicApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
 
     public function testGetPreferredTopicApi()
     {

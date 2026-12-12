@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\Camp;
 use App\Models\Topic;
 use App\Models\User;
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 class UpgradeContractSnapshotTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function test_login_response_shape_matches_snapshot()
     {
         $user = User::factory()->create([

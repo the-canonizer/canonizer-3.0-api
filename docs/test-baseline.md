@@ -228,3 +228,41 @@ None. No test failed, so no test in a file that existed at `5fdd6f2b` fails now.
 - `php artisan about`: Laravel 13.46.0. `composer install` (PHP 8.4, `COMPOSER_NO_SECURITY_BLOCKING` unset) succeeds. `composer audit --locked` reports no advisories. Run composer with PHP 8.4: the default `composer` runs under PHP 8.3 here, which has no `ext-mongodb`.
 - Full suite: **641 tests, 3717 assertions, 0 failures** (memory_limit=2G).
 - Deploy: back up `oauth_clients`, `php artisan migrate`, then `php artisan passport:hash` once (irreversible). See README, Passport keys section.
+
+## Build 2 M6: rebuilding the test databases (2026-12-12)
+
+Only the testing connections are touched. Check first that `.env.testing` has `DB_HOST=127.0.0.1`, `DB_PORT=33306`, `DB_DATABASE=canonizer_testing` (verified 2026-12-12).
+
+```sh
+P=/opt/homebrew/opt/php@8.4/bin/php
+# MySQL: mysql_testing only (config/database.php:63-73)
+MONGODB_DB=canonizer_testing $P artisan migrate:fresh --env=testing --database=mysql_testing --force
+# Mongo: drops only canonizer_testing; the script refuses any other database name
+APP_ENV=testing MONGODB_DB=canonizer_testing $P tests/scripts/mongo-testing-reset.php drop
+# Row counts (topic, camp, person, nick_name, support, oauth_clients, Mongo trees/timelines)
+APP_ENV=testing MONGODB_DB=canonizer_testing $P tests/scripts/test-db-counts.php
+```
+
+Before the rebuild the Mongo test DB held 1691 `trees` and 140 `timelines` left by earlier runs (the cause of the old `topic/getAll` empty result).
+
+### Two runs on the freshly migrated databases
+
+| | Tests | Assertions | Failures | Time | Counts after run |
+|---|---|---|---|---|---|
+| Fresh DB | | | | | topic 0, camp 0, person 0, nick_name 0, support 0, oauth_clients 0, trees 0, timelines 0 |
+| Run 1 | 644 | 1453 | 0 | 4:27 | topic 5, camp 4, person 13, nick_name 4, support 0, oauth_clients 2, trees 37, timelines 4 |
+| Run 2 | 644 | 1552 | 0 | 3:33 | topic 9, camp 8, person 25, nick_name 7, support 0, oauth_clients 3, trees 68, timelines 6 |
+
+Assertion counts differ between runs because some tests loop over whatever rows exist.
+
+### What changed
+- `BotScoreExclusionTest`: `test_topic_getall_exclude_bots` calls `POST /api/v1/topic/getAll` and asserts `topic_score` 2 without the flag (Mongo path) and 1 with `exclude_bots=1`; `test_topic_getall_exclude_bots_db_path` does the same with a past `asofdate` (MySQL path, no Mongo needed). Fixtures are dated 2 days back.
+- `EditCampRecordApiTest` seeds its own topic and camps and sends `record_id => $camp->id` (was hard-coded 224).
+- `PassportUpgradeGuardTest` seeds the `testSample` user_3 when missing.
+- `DatabaseTransactions` added to the 29 test files that called `create()` without any rollback.
+- `tests/Concerns/CleansMongoTestData.php`: tests register topic numbers; `tearDown` deletes those topics' `Tree`/`Timeline` docs, only when the Mongo DB is `canonizer_testing`. Used by `BotScoreExclusionTest`; covered by `TestDataIsolationTest`.
+
+### Still leaking (measured above, not fixed)
+- Per full run: about 4-5 topics, 4 camps, 12-13 persons, 1 oauth client in MySQL; about 31-37 Mongo trees and 2-4 timelines. The suite still passes on top of these rows.
+- Likely sources, not traced: tests whose code commits outside the default-connection transaction (jobs, in-process tree rebuilds), and the Mongo-writing tests not yet wired to the trait: `TreeStoreApiTest`, `TreeGetApiTest`, `TimelineGetApiTest`, `GetCampActivityLogApiTest`, `ServiceOnlyRouteAuthTest`, `V1StoreRouteAuthTest`, `TreeServiceErrorEnvelopeTest`, `ChangeLiveInProcessTest`, `TimelineStoreArgumentMappingTest`.
+- Not checked: hard-coded ids in `AddSupportApiTest`, `CampSubscriptionTest`, `GetCampRecordApiTest`, `GetAgreeSupportersListApiTest`. They pass on an empty DB, so they do not depend on leftover rows.

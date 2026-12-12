@@ -2,10 +2,14 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 class GetCampBreadCrumbApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected $user;
     protected $nickname;
     protected $topic;

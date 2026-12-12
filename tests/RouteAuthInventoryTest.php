@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -10,6 +12,8 @@ use Illuminate\Support\Facades\Route;
  */
 class RouteAuthInventoryTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private const AUTH = ['auth:api', 'auth.service', 'auth.service.admin', 'admin', 'client'];
 
     /** URI => reason. Keep in sync with the table in docs/consolidation-audit.md. */

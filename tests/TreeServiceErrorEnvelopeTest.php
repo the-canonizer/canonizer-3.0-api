@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Facades\Services\CampServiceFacade;
 use App\Models\Topic;
 use App\Services\Api\v1\TreeService;
@@ -13,6 +15,8 @@ use Illuminate\Http\Request;
  */
 class TreeServiceErrorEnvelopeTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private function failTree(): void
     {
         CampServiceFacade::shouldReceive('prepareCampTree')->andThrow(new \Exception('tree boom'));

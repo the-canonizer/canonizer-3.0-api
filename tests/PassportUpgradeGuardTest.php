@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +17,8 @@ use Laravel\Passport\ClientRepository;
  */
 class PassportUpgradeGuardTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function test_framework_is_laravel_13()
     {
         $this->assertStringStartsWith('13.', app()->version());
@@ -36,10 +40,11 @@ class PassportUpgradeGuardTest extends TestCase
             'personal_access_client' => 0, 'password_client' => 1, 'revoked' => 0,
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->assertNotNull(
-            User::where('email', trans('testSample.user_ids.normal_user.user_3.email'))->first(),
-            'seed user_3 missing: login guard cannot run'
-        );
+        // Build 2 M6: seed user_3 instead of relying on a leftover row (rolled back by DatabaseTransactions).
+        $email = trans('testSample.user_ids.normal_user.user_3.email');
+        User::where('email', $email)->exists() || User::factory()->create([
+            'email' => $email, 'password' => Hash::make(trans('testSample.user_ids.normal_user.user_3.password')), 'status' => 1,
+        ]);
 
         $response = $this->post('/api/v3/user/login?from_test_case=1', [
             'client_id' => $clientId,

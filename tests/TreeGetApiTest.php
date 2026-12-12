@@ -2,8 +2,12 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 class TreeGetApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected $topic;
 
     public function setUp(): void

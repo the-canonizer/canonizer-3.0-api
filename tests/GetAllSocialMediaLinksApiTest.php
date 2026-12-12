@@ -2,10 +2,14 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 class GetAllSocialMediaLinksApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
 
     public function testGetAllSocialMediaLinksApi()
     {

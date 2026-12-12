@@ -2,10 +2,15 @@
 
 namespace Tests;
 
+use App\Models\Camp;
+use App\Models\Topic;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class EditCampRecordApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
   /**
      * Check Api without auth
      * validation
@@ -53,9 +58,15 @@ class EditCampRecordApiTest extends TestCase
      */
     public function testEditCampApiResponseIsValid()
     {
-        $user = User::factory()->make();
+        $user = User::factory()->create();
+        $t = time() - 10000;
+        $topicNum = random_int(900000, 999999);
+        $live = ['topic_num' => $topicNum, 'go_live_time' => $t, 'submit_time' => $t, 'grace_period' => 0, 'objector_nick_id' => null];
+        Topic::factory()->create($live + ['topic_name' => 'EditCamp ' . $topicNum]);
+        Camp::factory()->create($live + ['camp_num' => 1, 'camp_name' => 'Agreement', 'parent_camp_num' => 0, 'is_archive' => 0, 'direct_archive' => 0]);
+        $camp = Camp::factory()->create($live + ['camp_num' => 2, 'camp_name' => 'Child', 'parent_camp_num' => 1, 'is_archive' => 0, 'direct_archive' => 0]);
         $editCampData = [
-            "record_id" => "224",
+            "record_id" => $camp->id,
             "event_type" => "edit"
         ];
         $response = $this->actingAs($user)->post('/api/v3/edit-camp', $editCampData);

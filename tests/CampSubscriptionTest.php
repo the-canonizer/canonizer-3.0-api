@@ -2,11 +2,15 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\Camp;
 use App\Models\User;
 
 class CampSubscriptionTest extends TestCase
 {
+    use DatabaseTransactions;
+
     /**
      * Check Api without payload
     */

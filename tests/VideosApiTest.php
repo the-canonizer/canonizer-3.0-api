@@ -2,10 +2,14 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 class VideosApiTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function testVideosApiResults() {
         $user = User::factory()->create(['status' => 1]);
         $category = \App\Models\Category::factory()->create();

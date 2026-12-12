@@ -2,10 +2,14 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+
 use App\Models\User;
 
 class ParseValueWithWikiparserAPITest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function testParseValueWithWikiparserAPIWithEmptyFormData()
     {
         print sprintf("Test with empty form data");
