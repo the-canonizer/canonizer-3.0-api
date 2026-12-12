@@ -214,3 +214,17 @@ None. No test failed, so no test in a file that existed at `5fdd6f2b` fails now.
   - dev `55ab04ef` (a sole supporter's change goes live at once): `StoreStatementApiTest` mock now allows `getMessageData`; `testCreateStatementInGracePeriodWithValidData` and `DiscardChangeTest::testDiscardChangeForStatementWithValidData` add a second supporter so the change stays in grace.
   - dev `6fbd9f99` (`type` added, `is_admin` derived as bool): `tests/fixtures/upgrade/login.json` regenerated.
 - Test MySQL runs in the Docker container `canonizer-test-mysql` (127.0.0.1:33306). On 2026-12-11 Docker Desktop's engine returned HTTP 500 until it was restarted.
+
+## Laravel 13 upgrade (milestone 15 / Build 2 M5) (2026-12-11, verified 2026-12-12)
+
+| Package | Laravel 12 | Laravel 13 |
+|---|---|---|
+| laravel/framework | ^12.0 | ^13.0 (v13.46.0) |
+| laravel/passport | ^12 | ^13.0 (v13.13.0) |
+| laravel/tinker | ^2 | ^3.0 (v3.2.0) |
+
+- Code: committed in `9bbaf0e3` (client-credentials middleware on `ValidateToken`, `User` implements `OAuthenticatable`, `Passport::$clientUuids = false`, hashed seeded secrets, additive `oauth_clients` migration `2026_12_11_000000_...`).
+- Guards: `tests/PassportUpgradeGuardTest.php` (7 tests). The login guard now fails rather than skips when seed user_3 is missing. It also checks that the personal access client resolves without `oauth_personal_access_clients`, and that the legacy columns and table are kept.
+- `php artisan about`: Laravel 13.46.0. `composer install` (PHP 8.4, `COMPOSER_NO_SECURITY_BLOCKING` unset) succeeds. `composer audit --locked` reports no advisories. Run composer with PHP 8.4: the default `composer` runs under PHP 8.3 here, which has no `ext-mongodb`.
+- Full suite: **641 tests, 3717 assertions, 0 failures** (memory_limit=2G).
+- Deploy: back up `oauth_clients`, `php artisan migrate`, then `php artisan passport:hash` once (irreversible). See README, Passport keys section.

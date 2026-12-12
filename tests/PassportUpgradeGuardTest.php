@@ -36,8 +36,10 @@ class PassportUpgradeGuardTest extends TestCase
             'personal_access_client' => 0, 'password_client' => 1, 'revoked' => 0,
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        $user = User::where('email', trans('testSample.user_ids.normal_user.user_3.email'))->first()
-            ?? $this->markTestSkipped('seed user_3 missing');
+        $this->assertNotNull(
+            User::where('email', trans('testSample.user_ids.normal_user.user_3.email'))->first(),
+            'seed user_3 missing: login guard cannot run'
+        );
 
         $response = $this->post('/api/v3/user/login?from_test_case=1', [
             'client_id' => $clientId,
@@ -81,7 +83,7 @@ class PassportUpgradeGuardTest extends TestCase
     /** The additive oauth_clients migration must not break Passport's own client creation. */
     public function test_oauth_clients_has_passport_13_columns_and_clients_can_be_created()
     {
-        foreach (['owner_type', 'owner_id', 'redirect_uris', 'grant_types'] as $column) {
+        foreach (['owner_type', 'owner_id', 'redirect_uris', 'grant_types', 'redirect', 'password_client', 'personal_access_client'] as $column) {
             $this->assertTrue(Schema::hasColumn('oauth_clients', $column), $column);
         }
         $repo = app(ClientRepository::class);
@@ -92,5 +94,19 @@ class PassportUpgradeGuardTest extends TestCase
 
         $pac->forceFill(['revoked' => true])->save();
         $password->forceFill(['revoked' => true])->save();
+    }
+
+    /** Passport 13 finds the personal access client by grant type, not via oauth_personal_access_clients. */
+    public function test_personal_access_client_resolves_without_pivot_table()
+    {
+        $client = app(ClientRepository::class)->personalAccessClient('users');
+        $this->assertInstanceOf(Client::class, $client);
+        $this->assertTrue($client->hasGrantType('personal_access'));
+    }
+
+    /** The additive migration keeps the legacy table. */
+    public function test_legacy_personal_access_clients_table_kept()
+    {
+        $this->assertTrue(Schema::hasTable('oauth_personal_access_clients'));
     }
 }
