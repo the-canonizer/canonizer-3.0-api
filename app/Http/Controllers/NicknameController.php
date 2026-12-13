@@ -209,6 +209,9 @@ class NicknameController extends Controller
 
         try {
             $nickname = Nickname::findOrFail($id);
+            if ((int) $nickname->user_id !== (int) $request->user()->id) {
+                return $this->resProvider->apiJsonResponse(403, trans('message.error.invalid_data'), '', '');
+            }
             $nickname->private = $request->visibility_status;
             $nickname->update();
 

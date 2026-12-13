@@ -231,6 +231,21 @@ Method: grep of `app/` for `DB::raw|whereRaw|selectRaw|orderByRaw|havingRaw|DB::
 Recommended next fix (not in this milestone): bind `namespace` in `Nickname.php` (cast to int) and `$userId` in `TopicSupport.php:716/721` (`DB::select('CALL user_support(?, ?)', [...])`). Neither is the implode/IN pattern, so both stay Open here.
 
 
+## Build 3 milestone 2: authorization and tree/get error re-verification (2026-12-13)
+
+All three earlier review findings were **confirmed** by failing-first tests and fixed. Success responses are unchanged.
+
+| Finding | Result | Fix | Tests |
+|---|---|---|---|
+| Any user can change another user's nickname visibility (`POST v3/update-nick-name/{id}`) | Confirmed: non-owner got 200 and `private` changed | `NicknameController::updateNickName`: non-owner (`nick_name.user_id` ≠ signed-in user) gets 403 `message.error.invalid_data` in the standard envelope | `tests/NicknameOwnershipTest.php`: `test_user_cannot_change_visibility_of_another_users_nickname`, `test_owner_can_update_own_nickname_unchanged` |
+| Non-submitter can commit another user's camp/topic change (`POST v3/commit/change`) | Confirmed: topic change committed with 200; camp change reached the commit logic | `TopicController::commitAndNotifyChange`: for `camp`/`topic`, a caller whose nicknames don't include `submitter_nick_id` gets 403. Service calls (`X-Api-Token` or in-process `ChangeLiveService`, D-051) skip the check | `tests/CommitChangeOwnershipTest.php`: `test_other_user_cannot_commit_pending_camp_change`, `test_other_user_cannot_commit_pending_topic_change`, `test_submitter_can_commit_own_topic_change`, `test_in_process_service_commit_still_allowed` |
+| `POST v1/tree/get` error response still carries camp data | Confirmed: 401 envelope had `data: [[1 => {camp_views}]]` | `Api/v1/TreeController::find`: any non-200 envelope returns with `data: []` before `camp_views`/`rank_hidden` are added. The view-count event still fires as before. This also applies to the 404 "Tree not found" envelope | `tests/TreeServiceErrorEnvelopeTest.php`: `test_tree_get_error_data_is_empty`; `test_tree_get_error_is_not_reported_as_success` now asserts `data === []` exactly |
+
+Contract change (intended, security): non-owners get `status_code` 403 instead of 200 on these two routes. A non-submitter committing a *statement* still gets 400 "record not found", unchanged.
+
+Found, not fixed (pre-existing, out of scope): a submitter committing their own **camp** change on the single-supporter path gets 400 `Attempt to read property "parent_camp_num" on array`, raised in `TopicController::commitAndNotifyChange` at `Util::getCampByChangeId($filter['campNum'])` (it passes a camp number where a change id is expected). The owner-path tests use a topic for this reason. Needs its own milestone.
+
+
 ## Build 2 milestone 5: Laravel 12 to 13 (2026-12-11)
 
 Checked on Packagist 2026-12-11: `laravel/passport` v13.13.0 (2026-12-07) allows Laravel ^12|^13, so the upgrade is not blocked.

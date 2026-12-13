@@ -120,6 +120,12 @@ class TreeController extends Controller
                 event(new IncreaseTopicViewCountEvent($topicNumber, $campNumber, ceil($request->input('asofdate')), $request->view));
             }
 
+            // Error envelopes (e.g. status_code 401/404) carry no camp or tree data.
+            if (($responseArray['status_code'] ?? 200) !== 200) {
+                $responseArray['data'] = [];
+                return $responseArray;
+            }
+
             $responseArray['data'][0][1]['camp_views'] = intval(Helpers::getCampViewsByDate($topicNumber, $campNumber));
             $liveTopic = TopicServiceFacade::getLiveTopic($topicNumber, time());
 

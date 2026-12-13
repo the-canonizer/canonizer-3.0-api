@@ -568,6 +568,11 @@ class TopicController extends Controller
                 return $this->resProvider->apiJsonResponse(400, trans('message.error.record_not_found'), '', '');
             }
 
+            // Only the submitter's nicknames may commit a camp or topic change (service calls are exempt).
+            if (!$iscalledfromService && in_array($type, ['camp', 'topic']) && !in_array($model->submitter_nick_id, $nickNames)) {
+                return $this->resProvider->apiJsonResponse(403, trans('message.error.invalid_data'), '', '');
+            }
+
             if ($iscalledfromService) {
                 $nickNames = Nickname::personNicknameArray($model->submitter_nick_id);
             }

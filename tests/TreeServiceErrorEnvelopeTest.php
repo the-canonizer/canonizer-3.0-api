@@ -60,7 +60,28 @@ class TreeServiceErrorEnvelopeTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJson(['status_code' => 401, 'data' => [], 'error' => 'tree boom']);
+        $this->assertSame([], $response->json('data'));
         $this->assertNotSame('Success', $response->json('message'));
+    }
+
+    /** Build 3 M2: the error payload must not carry camp_views or other camp fields. */
+    public function test_tree_get_error_data_is_empty(): void
+    {
+        $topic = Topic::factory()->create();
+        $this->failTree();
+
+        $response = $this->json('POST', '/api/v1/tree/get', [
+            'topic_num' => $topic->topic_num,
+            'asofdate' => time(),
+            'algorithm' => 'blind_popularity',
+            'update_all' => 0,
+            'asOf' => 'default',
+            'fetch_topic_history' => 1,
+        ]);
+
+        $this->assertSame(401, $response->json('status_code'));
+        $this->assertSame([], $response->json('data'));
+        $response->assertJsonMissingPath('data.0.1.camp_views');
     }
 
     public function test_tree_store_error_is_passed_through(): void
