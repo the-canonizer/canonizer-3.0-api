@@ -20,6 +20,9 @@ class SupportAndScoreCount
 
     public function getSupporterWithScore($algorithm, $topicNum, $campNum, $asOfTime)
     {
+        $topicNum = (int) $topicNum;
+        $campNum = (int) $campNum;
+        $asOfTime = (int) $asOfTime;
         if(!Arr::exists($this->sessionTempArray, "score_tree_{$topicNum}_{$algorithm}"))
         {
             $score_tree = $this->getCampAndNickNameWiseSupportTree($algorithm, $topicNum, $asOfTime);
@@ -33,7 +36,7 @@ class SupportAndScoreCount
                     ->join("nick_name","nick_name.id", "=", "support.nick_name_id")
                     ->where('delegate_nick_name_id', 0)
                     ->where('camp_num', '=', $campNum)
-                    ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
+                    ->whereRaw("(start <= ?) and ((end = 0) or (end > ?))", [(int) $asOfTime, (int) $asOfTime])
                     ->orderBy('camp_num','ASC')->orderBy('support_order','ASC')
                     ->select(['nick_name_id', 'delegate_nick_name_id', 'support_order', 'topic_num', 'camp_num', 'nick_name'])
                     ->get();
@@ -98,7 +101,7 @@ class SupportAndScoreCount
                     ->join("nick_name","nick_name.id", "=", "support.nick_name_id")
                     ->where('delegate_nick_name_id', '=', $delegateNickId)
                     ->where('camp_num', '=', $campNum)
-                    ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
+                    ->whereRaw("(start <= ?) and ((end = 0) or (end > ?))", [(int) $asOfTime, (int) $asOfTime])
                     ->orderBy('camp_num','ASC')->orderBy('support_order','ASC')
                     ->select(['nick_name_id', 'delegate_nick_name_id', 'support_order', 'topic_num', 'camp_num', 'nick_name'])
                     ->get();
@@ -187,7 +190,7 @@ class SupportAndScoreCount
 
         $topic_support = Support::where('topic_num', '=', $topicNumber)
         ->where('delegate_nick_name_id', 0)
-        ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
+        ->whereRaw("(start <= ?) and ((end = 0) or (end > ?))", [(int) $asOfTime, (int) $asOfTime])
         ->orderBy('camp_num','ASC')->orderBy('support_order','ASC')
         ->select(['nick_name_id', 'delegate_nick_name_id', 'support_order', 'topic_num', 'camp_num'])
         ->get();
@@ -261,7 +264,7 @@ class SupportAndScoreCount
 		/* Delegated Support */
         if (!Arr::exists($this->sessionTempArray, "topic-support-{$topicNumber}")){
             $supportData = Support::where('topic_num', '=', $topicNumber)
-            ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
+            ->whereRaw("(start <= ?) and ((end = 0) or (end > ?))", [(int) $asOfTime, (int) $asOfTime])
             ->orderBy('start', 'DESC')
             ->select(['support_order', 'camp_num', 'nick_name_id', 'delegate_nick_name_id', 'topic_num'])
             ->get();
@@ -357,7 +360,7 @@ class SupportAndScoreCount
 	// 	/* Delegated Support */
     //     if (!Arr::exists($this->sessionTempArray, "topic-support-{$topicNumber}")){
     //         $supportData = Support::where('topic_num', '=', $topicNumber)
-    //         ->whereRaw("(start <= $asOfTime) and ((end = 0) or (end > $asOfTime))")
+    //         ->whereRaw("(start <= ?) and ((end = 0) or (end > ?))", [(int) $asOfTime, (int) $asOfTime])
     //         ->orderBy('start', 'DESC')
     //         ->select(['support_order', 'camp_num', 'nick_name_id', 'delegate_nick_name_id', 'topic_num'])
     //         ->get();
@@ -407,11 +410,13 @@ class SupportAndScoreCount
 
     public function getCampTotalSupportScore($algorithm, $topicNum, $asOfTime, $startCamp = 1, $asOf = '')
     {
+        $topicNum = (int) $topicNum;
+        $asOfTime = (int) $asOfTime;
         if($asOf == 'review') {
             $topicChild = Camp::where('topic_num', '=', $topicNum)
                             ->where('camp_name', '!=', 'Agreement')
                             ->where('objector_nick_id', '=', null)
-                            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicNum . ' and objector_nick_id is null group by camp_num)')
+                            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=? and objector_nick_id is null group by camp_num)', [(int) $topicNum])
                             ->groupBy('camp_num')
                             ->orderBy('submit_time', 'desc')
                             ->get();
@@ -420,7 +425,7 @@ class SupportAndScoreCount
             $topicChild = Camp::where('topic_num', '=', $topicNum)
                             ->where('camp_name', '!=', 'Agreement')
                             ->where('objector_nick_id', '=', null)
-                            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicNum . ' and objector_nick_id is null and go_live_time <= ' . $asOfTime . ' group by camp_num)')
+                            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=? and objector_nick_id is null and go_live_time <= ? group by camp_num)', [(int) $topicNum, (int) $asOfTime])
                             ->where('go_live_time', '<=', $asOfTime)
                             ->groupBy('camp_num')
                             ->orderBy('submit_time', 'desc')

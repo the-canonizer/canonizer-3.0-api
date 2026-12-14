@@ -381,7 +381,7 @@ class Camp extends Model implements AuthenticatableContract, AuthorizableContrac
             ->where('objector_nick_id', '=', NULL)
             ->where('is_archive', '=', 0)
             ->where('go_live_time', '<=', $asOfDate)
-            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicNum . ' and objector_nick_id is null and go_live_time < ' . $asOfDate . ' group by camp_num)')
+            ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=? and objector_nick_id is null and go_live_time < ? group by camp_num)', [(int) $topicNum, (int) $asOfDate])
             ->orderBy('camp_name', 'ASC')->groupBy('camp_num')->get();
     }
 
@@ -731,7 +731,7 @@ class Camp extends Model implements AuthenticatableContract, AuthorizableContrac
         return self::where('topic_num', '=', $topicnum)
                         ->where('camp_name', '!=', 'Agreement')
                         ->where('objector_nick_id', '=', NULL)
-                        ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicnum . ' and objector_nick_id is null and go_live_time < "' . time() . '" group by camp_num)')
+                        ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=? and objector_nick_id is null and go_live_time < ? group by camp_num)', [(int) $topicnum, time()])
                         ->where('go_live_time', '<=', time())
                         ->groupBy('camp_num')
                         ->orderBy('submit_time', 'desc')
@@ -1030,7 +1030,7 @@ class Camp extends Model implements AuthenticatableContract, AuthorizableContrac
     public static function checkAllLiveCampsInTopic($topicnum){ 
         return self::where('topic_num', '=', $topicnum)
                         ->where('objector_nick_id', '=', NULL)
-                        ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=' . $topicnum . ' and objector_nick_id is null and go_live_time < "' . time() . '" group by camp_num)')
+                        ->whereRaw('go_live_time in (select max(go_live_time) from camp where topic_num=? and objector_nick_id is null and go_live_time < ? group by camp_num)', [(int) $topicnum, time()])
                         ->where('go_live_time', '<=', time())
                         ->groupBy('camp_num')
                         ->orderBy('submit_time', 'desc')

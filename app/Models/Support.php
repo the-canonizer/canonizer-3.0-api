@@ -513,7 +513,7 @@ class Support extends Model
                                     FROM camp
                                         WHERE objector_nick_id IS NULL
                                         AND go_live_time <= UNIX_TIMESTAMP(NOW())
-                                        AND topic_num = $topicNum
+                                        AND topic_num = ?
                                     GROUP BY topic_num, camp_num) b
                             ON a.topic_num = b.topic_num
                             AND a.camp_num = b.camp_num
@@ -524,7 +524,7 @@ class Support extends Model
                             AND c.nick_name_id IN
                             (SELECT
                                 id
-                            FROM nick_name WHERE user_id = $user_id)
+                            FROM nick_name WHERE user_id = ?)
                             AND c.end = 0) t2,
                         (SELECT
                                 a.topic_num,
@@ -552,7 +552,7 @@ class Support extends Model
                     WHERE t1.topic_num = t2.topic_num AND t1.topic_num = t3.topic_num ORDER BY t2.support_order ASC,t2.start DESC, t2.topic_num";
 
 
-        $result = DB::select($query);
+        $result = DB::select($query, [(int) $topicNum, (int) $user_id]);
 
         $result = array_map(function ($value) {
           return (array) $value;
