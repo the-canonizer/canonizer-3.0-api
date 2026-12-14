@@ -54,12 +54,15 @@ Long-running jobs run on Laravel queues (`QUEUE_CONNECTION`, normally `database`
 | `DELAY_QUEUE_SERVICE_NAME` | delayed tree jobs (go-live time) | `app/Helpers/Util.php:291` |
 | `EVENTLINE_QUEUE_SERVICE_NAME` | timeline jobs (`TimelineJob`) | `app/Helpers/Util.php:641,666` |
 | `NOTIFY_SUPPORTER_QUEUE`, `ACTIVITY_LOG_QUEUE`, `CACHE_QUEUE`, `TAG_TOPIC_QUEUE` | notifications, activity log, cache, topic tags | listed in `.env.example` |
+| `CAMP_VIEWS_QUEUE` (default `camp-views-count`) | topic/camp view counts (`IncreaseTopicViewCountListener`, `ShouldQueue`) | `app/Listeners/IncreaseTopicViewCountListener.php:11,31-34` |
 
 Example: `php artisan queue:work --queue="$QUEUE_SERVICE_NAME"` (repeat per key, under Supervisord).
 
+View counts: `php artisan queue:work --queue="${CAMP_VIEWS_QUEUE:-camp-views-count}"`. A worker must run on this queue under Supervisord; with `QUEUE_CONNECTION=database` the view jobs otherwise pile up unread and view counts never change.
+
 Notes:
 - These queues are read with `env()` in code, not from a config file. The only config entry is `services.canonizer.queue_name` (`QUEUE_NAME`, `config/services.php:40`), which `app/Http/Controllers/Api/v1/TreeController.php:67` uses to check for a pending tree job. Set it to the same value as `QUEUE_SERVICE_NAME`.
-- There is no camp-views queue: no `CAMP_VIEWS_*` key or view-count listener exists in `app/` (audit D15, Open).
+- View counts are queued on `CAMP_VIEWS_QUEUE` (default `camp-views-count`), read with `env()` in `viaQueue()`, not from config (audit D15, Done).
 
 ## Scheduled and cron commands
 The Laravel schedule (`bootstrap/app.php:22-25`) runs only `activitylogs:delete` (daily 00:01) and `tree:remove-non-latest` (daily). Run it with `* * * * * php artisan schedule:run`.
@@ -182,7 +185,7 @@ Do not copy data from a main database into the test database. The baseline and t
 | MongoDB | `MONGODB_DSN` `MONGODB_DB` (read in `config/database.php:59-60`; not yet in `.env.example`) |
 | Elasticsearch | `ELASTICSEARCH_HOSTS` `ELASTICSEARCH_BASIC_AUTH_USERNAME` `ELASTICSEARCH_BASIC_AUTH_PASSWORD` |
 | Redis / cache | `REDIS_HOST` `REDIS_PASSWORD` `REDIS_PORT` `CACHE_STORE` `CACHE_PREFIX` `CACHE_TIMEOUT_IN_SECONDS` `SESSION_DRIVER` `BROADCAST_CONNECTION` |
-| Queues | `QUEUE_CONNECTION` `QUEUE_NAME` `QUEUE_SERVICE_NAME` `DELAY_QUEUE_SERVICE_NAME` `EVENTLINE_QUEUE_SERVICE_NAME` `NOTIFY_SUPPORTER_QUEUE` `ACTIVITY_LOG_QUEUE` `CACHE_QUEUE` `TAG_TOPIC_QUEUE` `COMMIT_TIME_DELAY_IN_SECONDS` `LIVE_TIME_DELAY_IN_SECONDS` |
+| Queues | `QUEUE_CONNECTION` `QUEUE_NAME` `QUEUE_SERVICE_NAME` `DELAY_QUEUE_SERVICE_NAME` `EVENTLINE_QUEUE_SERVICE_NAME` `NOTIFY_SUPPORTER_QUEUE` `ACTIVITY_LOG_QUEUE` `CACHE_QUEUE` `TAG_TOPIC_QUEUE` `CAMP_VIEWS_QUEUE` `COMMIT_TIME_DELAY_IN_SECONDS` `LIVE_TIME_DELAY_IN_SECONDS` |
 | Passport and auth | `PASSPORT_MASTER_PASSWORD` `PASSPORT_PASSWORD_CLIENT_ID` `PASSPORT_PASSWORD_CLIENT_SECRET` `PASSPORT_CLIENT_CREDENTIALS_SECRET` `PASSPORT_BYPASS_CLIENT_CREDENTIALS` (honoured only when `APP_ENV=testing`); social login `GOOGLE_*` `TWITTER_*` `FACEBOOK_*` `GITHUB_*` `LINKEDIN_*` |
 | Service token | `API_TOKEN` (`X-Api-Token` on the v1 store routes; empty rejects all) |
 | CORS | `ACCESS_CONTROL_ALLOW_ORIGIN` `ACCESS_CONTROL_ALLOW_ORIGIN_SPECIFIC` |
