@@ -633,10 +633,14 @@ class ProfileController extends Controller
     public function getUserSupportedCamps(Request $request, $id)
     {
         try{
+            // Build 4 M2: a non-digit id (e.g. '5abc', '5 OR 1=1') would loosely match user 5; treat it as unknown.
+            if (!ctype_digit((string) $id)) {
+                return $this->resProvider->apiJsonResponse(404, trans('message.error.user_not_exist'), null, trans('message.error.user_not_exist'));
+            }
             $user = User::getUserById($id);
             if(isset($user) && !empty($user))
             {
-                $supportedCamps = TopicSupport::getAllSupportedCampsByUserId($id);
+                $supportedCamps = TopicSupport::getAllSupportedCampsByUserId((int) $id);
                 $status = 200;
                 $message =  trans('message.success.success');
                 $data = $supportedCamps;
