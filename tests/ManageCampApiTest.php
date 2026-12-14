@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\Camp;
 use App\Models\User;
 use App\Models\Support;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class ManageCampApiTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     protected $user;

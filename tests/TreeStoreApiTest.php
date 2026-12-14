@@ -2,10 +2,12 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class TreeStoreApiTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     /**

@@ -60,7 +60,7 @@ class RegistrationApiTest extends TestCase
     {
         print sprintf(" \n Register with valid data %d %s", 200, PHP_EOL);
         
-        $email = "testuser.".rand(100,9999)."@example.com";
+        $email = "testuser.".bin2hex(random_bytes(6))."@example.com"; // Build 3 M4: rand(100,9999) could collide with leftover rows
         $parameters = [
             "first_name" => "Test",
             "last_name" => "User",

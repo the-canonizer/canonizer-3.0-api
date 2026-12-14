@@ -2,29 +2,26 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\Tree;
 use App\Repository\Tree\TreeRepository;
 
 /** Build 2, milestone 1 (audit S3): deleteTreesByTopic against MongoDB. */
 class TreeRepositoryDeleteTest extends TestCase
 {
+    use CleansMongoTestData;
     private const A = 999999911;
     private const B = 999999912;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registerMongoTopic(self::A, self::B);
         try {
             Tree::whereIn('topic_id', [self::A, self::B])->delete();
         } catch (\Throwable $e) {
             $this->markTestSkipped('MongoDB unreachable: ' . $e->getMessage());
         }
-    }
-
-    protected function tearDown(): void
-    {
-        Tree::whereIn('topic_id', [self::A, self::B])->delete();
-        parent::tearDown();
     }
 
     public function test_delete_trees_by_topic_only_removes_that_topic(): void

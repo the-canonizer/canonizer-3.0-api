@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 use App\Facades\Util;
@@ -20,6 +21,7 @@ use Mockery;
  */
 class InProcessRecomputeJobsTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     private const TOPIC = 999999401;
@@ -27,6 +29,7 @@ class InProcessRecomputeJobsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registerMongoTopic(self::TOPIC);
         Http::fake();
         putenv('CS_APP_URL=http://cs.invalid');
         putenv('API_TOKEN=test-token');

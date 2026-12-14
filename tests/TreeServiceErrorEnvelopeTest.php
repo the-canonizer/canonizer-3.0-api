@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 use App\Facades\Services\CampServiceFacade;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
  */
 class TreeServiceErrorEnvelopeTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     private function failTree(): void

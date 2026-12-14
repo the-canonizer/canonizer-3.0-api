@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\User;
 use App\Models\Topic;
 use App\Models\Camp;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class GetCampActivityLogApiTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     public function testWithEmptyFormData()

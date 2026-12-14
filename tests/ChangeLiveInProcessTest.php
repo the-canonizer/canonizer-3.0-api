@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Helpers\UtilHelper;
 use App\Http\Controllers\TopicController;
 use App\Services\Api\v1\TreeService;
@@ -16,9 +17,11 @@ use Mockery;
  */
 class ChangeLiveInProcessTest extends TestCase
 {
+    use CleansMongoTestData;
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registerMongoTopic(999999501);
         Http::fake();
         $util = Mockery::mock(UtilHelper::class);
         $util->shouldReceive('curlExecute')->never();

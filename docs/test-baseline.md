@@ -262,7 +262,68 @@ Assertion counts differ between runs because some tests loop over whatever rows 
 - `DatabaseTransactions` added to the 29 test files that called `create()` without any rollback.
 - `tests/Concerns/CleansMongoTestData.php`: tests register topic numbers; `tearDown` deletes those topics' `Tree`/`Timeline` docs, only when the Mongo DB is `canonizer_testing`. Used by `BotScoreExclusionTest`; covered by `TestDataIsolationTest`.
 
-### Still leaking (measured above, not fixed)
+### Still leaking (measured above, not fixed; superseded by Build 3 M4 below: all fixed)
 - Per full run: about 4-5 topics, 4 camps, 12-13 persons, 1 oauth client in MySQL; about 31-37 Mongo trees and 2-4 timelines. The suite still passes on top of these rows.
 - Likely sources, not traced: tests whose code commits outside the default-connection transaction (jobs, in-process tree rebuilds), and the Mongo-writing tests not yet wired to the trait: `TreeStoreApiTest`, `TreeGetApiTest`, `TimelineGetApiTest`, `GetCampActivityLogApiTest`, `ServiceOnlyRouteAuthTest`, `V1StoreRouteAuthTest`, `TreeServiceErrorEnvelopeTest`, `ChangeLiveInProcessTest`, `TimelineStoreArgumentMappingTest`.
 - Not checked: hard-coded ids in `AddSupportApiTest`, `CampSubscriptionTest`, `GetCampRecordApiTest`, `GetAgreeSupportersListApiTest`. They pass on an empty DB, so they do not depend on leftover rows.
+
+## Build 3 M4: test-data isolation (2026-12-14)
+
+### Snapshot command (testing databases only)
+
+```sh
+APP_ENV=testing MONGODB_DB=canonizer_testing /opt/homebrew/opt/php@8.4/bin/php tests/scripts/test-db-counts.php
+```
+
+Prints one `key=value` line (diff two snapshots). Exits 1 and prints nothing to stdout unless `mysql_testing` and the Mongo database are both `canonizer_testing` (covered by `TestDataIsolationTest::test_count_script_refuses_non_testing_db`).
+
+### Before the fixes (one full run, 660 tests)
+
+| | topic | camp | person | nick_name | support | statement | news_feed | oauth_clients | oauth_access_tokens | trees | timelines |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before | 41 | 40 | 121 | 31 | 0 | 0 | 0 | 12 | 21 | 376 | 38 |
+| After | 45 | 44 | 133 | 34 | 0 | 0 | 0 | 12 | 22 | 412 | 41 |
+
+(`oauth_clients` was already fixed at this point; it grew by 1 per run before `ClientTokenReproductionTest` got `DatabaseTransactions`.)
+
+### Leaks traced (each test file run alone, snapshot before and after)
+
+| File | Leaked per run | Fix |
+|---|---|---|
+| `ThreadsApiTest` | 4 topics, 4 camps, 11 persons, 2 nick_names | `DatabaseTransactions` (it had none) |
+| `UserProfileApiTest` | 1 person, 1 nick_name | `DatabaseTransactions` |
+| `LoginAsAdminApiTest` | 1 oauth_access_token | `DatabaseTransactions` |
+| `ClientTokenReproductionTest` | 1 oauth_client | `DatabaseTransactions` |
+| `CampArchiveTest`, `CommitChangeOwnershipTest`, `DiscardChangeTest`, `ManageCampApiTest`, `ManageTopicApiTest`, `SignPetitionTest` | Mongo trees/timelines | `CleansMongoTestData` |
+
+No leak came from app code committing outside the test transaction, so no production code changed.
+
+### Mongo cleanup trait
+
+`tests/Concerns/CleansMongoTestData.php` now registers every topic created through the `Topic` model during the test, and runs through Laravel's `setUpCleansMongoTestData`/`tearDownCleansMongoTestData` hooks (classes keep their own `setUp`/`tearDown`). Fixed topic numbers are registered explicitly. Used by 20 test files (`grep -rl "use CleansMongoTestData" tests`); `TestDataIsolationTest::test_every_mongo_writer_uses_cleanup_trait` fails if a file containing `api/v1/(tree|timeline)/store`, `Tree::create(` or `Timeline::create(` lacks it.
+
+### Two full runs after the fixes
+
+Final code (including the `RegistrationApiTest` random-hex email fix). Snapshot, full suite, snapshot, full suite, snapshot.
+
+| | Tests | Failures | Time | topic | camp | person | nick_name | support | statement | news_feed | oauth_clients | oauth_access_tokens | trees | timelines |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before run 1 | | | | 53 | 52 | 157 | 40 | 0 | 0 | 0 | 13 | 25 | 481 | 47 |
+| After run 1 | 660 | 0 | 214 s | 53 | 52 | 157 | 40 | 0 | 0 | 0 | 13 | 25 | 481 | 47 |
+| After run 2 (= before run 2 + run) | 660 | 0 | 213 s | 53 | 52 | 157 | 40 | 0 | 0 | 0 | 13 | 25 | 481 | 47 |
+
+Counts are identical before and after both runs. The non-zero totals are rows left by earlier runs; they were not deleted (no truncation). `oauth_clients` and `oauth_access_tokens` are 1 higher than in the earlier attempt because the failing-first check below deliberately ran the leaking version once.
+
+An earlier attempt had 1 failure in run 1: `RegistrationApiTest::testRegisterWithValidData`, whose `rand(100,9999)` email could collide with a leftover row and return 400. The email is now random hex; both runs above are on that code.
+
+### Failing-first proof for the oauth guard
+
+With `use DatabaseTransactions;` removed from `ClientTokenReproductionTest`, `TestDataIsolationTest::test_client_token_test_leaves_no_oauth_client` failed ("Failed asserting that 12 is identical to 11"); with the line restored it passed.
+
+### Other Mongo-capable tests checked (each run alone, snapshot before and after)
+
+`ParentChildHierarchyChangeApiTest`, `AddSupportApiTest`, `CommitChangeAndNotifyApiTest`, `ServiceCallTokenTest`, `TestDataIsolationTest`: all passed and left counts unchanged, so none needs the trait.
+
+### Still leaking
+- None measured for the listed tables over two consecutive full runs. Not checked: Elasticsearch test data, and tables outside the list above.
+- Leftover rows from earlier runs are still present (see counts). A rebuild per "Build 2 M6: rebuilding the test databases" removes them.

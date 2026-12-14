@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 use App\Models\User;
@@ -16,11 +17,13 @@ use Mockery;
  */
 class V1StoreRouteAuthTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registerMongoTopic(999999601);
         $tree = Mockery::mock(TreeService::class)->makePartial();
         $tree->shouldReceive('storeTree')->andReturn([]);
         $this->app->instance(TreeService::class, $tree);

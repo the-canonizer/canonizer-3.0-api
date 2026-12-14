@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\User;
 use App\Services\Api\v1\TimelineService;
 use Laravel\Passport\Passport;
@@ -9,8 +10,10 @@ use Mockery;
 
 class TimelineStoreArgumentMappingTest extends TestCase
 {
+    use CleansMongoTestData;
     public function test_store_passes_arguments_in_service_order(): void
     {
+        $this->registerMongoTopic(999999001);
         $captured = null;
         $mock = Mockery::mock(TimelineService::class)->makePartial();
         $mock->shouldReceive('upsertTimeline')->once()->andReturnUsing(function (...$args) use (&$captured) {

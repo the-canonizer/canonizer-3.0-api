@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 
 class ThreadsApiTest extends TestCase
 {
+    use DatabaseTransactions;
 
     use WithoutMiddleware;
 

@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class UserProfileApiTest extends TestCase
 {
+    use DatabaseTransactions;
     /**
      * A basic test example.
      *

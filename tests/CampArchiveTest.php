@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Models\Camp;
 
 class CampArchiveTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     public function testArchiveCampApiWithoutUserAuth()

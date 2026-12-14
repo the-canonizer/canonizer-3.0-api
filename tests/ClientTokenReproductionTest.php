@@ -3,11 +3,15 @@
 namespace Tests;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Client;
 
 class ClientTokenReproductionTest extends TestCase
 {
+    // Build 3 M4: the Passport client it saves used to stay behind after every run.
+    use DatabaseTransactions;
+
     public function testClientTokenReturns400()
     {
         // Use the existing client ID 2 (Password Grant) to see if it fails with client_credentials

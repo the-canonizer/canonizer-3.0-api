@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\User;
 use App\Services\Api\v1\TimelineService;
 use App\Services\Api\v1\TreeService;
@@ -16,9 +17,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class ServiceOnlyRouteAuthTest extends TestCase
 {
+    use CleansMongoTestData;
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registerMongoTopic(999999601);
         $tree = Mockery::mock(TreeService::class)->makePartial();
         $tree->shouldReceive('storeTree')->andReturn([]);
         $this->app->instance(TreeService::class, $tree);

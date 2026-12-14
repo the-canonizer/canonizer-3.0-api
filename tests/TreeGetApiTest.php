@@ -2,10 +2,12 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class TreeGetApiTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     protected $topic;

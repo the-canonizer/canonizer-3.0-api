@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Facades\Repositories\TreeRepositoryFacade;
 use App\Facades\Services\TreeServiceFacade;
 use App\Facades\Util;
@@ -16,6 +17,7 @@ use Laravel\Passport\Passport;
 /** Build 2, milestone 1 (audit S3): deleteTopic/restoreTopic update the Mongo tree in-process. */
 class AdminTopicTreeInProcessTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
 
     private int $topicNum;

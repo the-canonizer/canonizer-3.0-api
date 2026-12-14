@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Tests\Concerns\CleansMongoTestData;
 use App\Models\User;
 use App\Models\Nickname;
 use App\Models\Topic;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 class SignPetitionTest extends TestCase
 {
+    use CleansMongoTestData;
     use DatabaseTransactions;
     
     public function testSignPetitionWithEmptyFormData()
