@@ -211,9 +211,9 @@ Method: grep of `app/` for `DB::raw|whereRaw|selectRaw|orderByRaw|havingRaw|DB::
 | file:line | Input source | Route | Risk | Status |
 |---|---|---|---|---|
 | `app/Models/Search.php:206-216` | request `nick_ids` (traced) | `POST v3/search-filter` (no auth) | Critical | **Fixed (Build 3 M1)** |
-| `app/Models/Nickname.php:283`, used at `:304-305` | `$_REQUEST['namespace']` overrides the argument, then pasted into `DB::select` at `:310` (traced) | any request that triggers supporter notifications: `Util.php:389`, `CampForum.php:63`, `:336`, `GetPushNotificationToSupporter.php:48`, `NotifySupportersListner.php:89` | High | Open |
-| `app/Models/Nickname.php:402-403`, run at `:408` | `$namespace` from request `namespace` (`ProfileController.php:709`, traced) | `GET v3/user/supports/{id}` (`routes/api.php:114`, `client` middleware) | High | Open |
-| `app/Models/Nickname.php:285-286`, `:384-385` | `asofdate` via `strtotime` → int | same as above | Low (int after `strtotime`) | Open |
+| `app/Models/Nickname.php:283`, used at `:304-305` | `$_REQUEST['namespace']` overrides the argument, then pasted into `DB::select` at `:310` (traced) | any request that triggers supporter notifications: `Util.php:389`, `CampForum.php:63`, `:336`, `GetPushNotificationToSupporter.php:48`, `NotifySupportersListner.php:89` | High | **Fixed (Build 4 M1)**: override kept, cast to int, all values bound. `tests/NicknameRawSqlBindingTest.php`: `test_support_camp_list_binds_request_namespace`, `test_support_camp_list_union_payload_not_in_sql`, `test_support_camp_list_binds_topic_num` |
+| `app/Models/Nickname.php:402-403`, run at `:408` | `$namespace` from request `namespace` (`ProfileController.php:709`, traced) | `GET v3/user/supports/{id}` (`routes/api.php:114`, `client` middleware) | High | **Fixed (Build 4 M1)**: namespace cast to int and bound. `tests/NicknameRawSqlBindingTest.php`: `test_nickname_supported_camp_list_binds_namespace_argument`, `test_bound_queries_have_no_literal_values`, `test_user_supports_rejects_non_integer_namespace`, `test_user_supports_owner_success_response_unchanged` |
+| `app/Models/Nickname.php:285-286`, `:384-385` | `asofdate` via `strtotime` → int | same as above | Low (int after `strtotime`) | **Fixed (Build 4 M1)**: as-of time cast to int and bound (every occurrence). `tests/NicknameRawSqlBindingTest.php`: `test_bound_queries_have_no_literal_values` |
 | `app/Helpers/TopicSupport.php:716`, `:721` | `$id` route parameter of `user/all-supported-camps/{id}` (`ProfileController.php:633-639`, traced); only gated by `User::getUserById($id)`, which MySQL may match with a loose string | `GET v3/user/all-supported-camps/{id}` (`client`) | Medium | Open |
 | `app/Helpers/Helpers.php:221`, `:227` | `implode` of nickname ids loaded from DB for the signed-in user | internal values | Low (same implode/IN pattern, values are DB ints, not request input) | Open |
 | `app/Helpers/Helpers.php:224`, `:226`, `:229` | `$liveRecord->id`, `time()` | internal | Low | Open |
@@ -228,7 +228,9 @@ Method: grep of `app/` for `DB::raw|whereRaw|selectRaw|orderByRaw|havingRaw|DB::
 | `app/Services/Api/v1/CampService.php:567`, `:572`, `:578`, `:657`, `:745` | `"$sql $sql2"` built from topic/camp/nick numbers; `$topicnum`, `$topicNumber` | not traced | Medium until traced | Open |
 | `app/Console/Commands/CreateTopicTimelineCommand.php:150`, `:207`, `:321`, `:378` | console arguments | none (artisan) | Low | Open, not read |
 
-Recommended next fix (not in this milestone): bind `namespace` in `Nickname.php` (cast to int) and `$userId` in `TopicSupport.php:716/721` (`DB::select('CALL user_support(?, ?)', [...])`). Neither is the implode/IN pattern, so both stay Open here.
+Build 4 M1 (2026-12-14): the HTTP route `GET v3/user/supports/{id}` was already guarded by `'namespace' => 'integer'` (`app/Http/Request/ValidationRules.php:646-650`, 400 envelope from `ProfileController::getUserSupports`), so the exposed path was the supporter-notification flow, where `$_REQUEST['namespace']` is never validated. Line numbers in the three `Nickname.php` rows refer to the pre-fix file. Visible change: a namespace like `'1 OR 1=1'` now casts to `1` instead of returning supports from every namespace.
+
+Recommended next fix (not in this milestone): bind `$userId` in `TopicSupport.php:716/721` (`DB::select('CALL user_support(?, ?)', [...])`). Neither is the implode/IN pattern, so both stay Open here.
 
 
 ## Build 3 milestone 2: authorization and tree/get error re-verification (2026-12-13)

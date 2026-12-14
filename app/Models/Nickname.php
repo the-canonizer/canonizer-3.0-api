@@ -277,21 +277,23 @@ class Nickname extends Model {
 
         $topic_num_cond = '';
         if(!empty($topic_num)){
-            $topic_num_cond = 'and u.topic_num = '.$topic_num;
+            $topic_num_cond = 'and u.topic_num = ?';
         }
 
-        $namespace = isset($_REQUEST['namespace']) ? $_REQUEST['namespace'] : $namespace;
+        // The request override is kept (notification flows rely on it) but always cast to int.
+        $namespace = (int) ($_REQUEST['namespace'] ?? $namespace);
 
         if ((isset($filter['asof']) && $filter['asof'] == 'bydate')) {
                 $as_of_time = strtotime(date('Y-m-d H:i:s', strtotime($filter['asofdate'])));
-                $as_of_clause = "and go_live_time < $as_of_time";
-        } else {
-            $as_of_clause = 'and go_live_time < ' . $as_of_time;
         }
 
         if(isset($filter['nofilter']) && $filter['nofilter']){
                     $as_of_time  = time();
-                    $as_of_clause = 'and go_live_time < ' . $as_of_time;
+        }
+        $as_of_clause = 'and go_live_time < ?';
+        $bindings = self::supportCampListBindings($as_of_time, $namespace, (int) $this->id);
+        if(!empty($topic_num)){
+            $bindings[] = (int) $topic_num;
         }
         $supports = [];
         try {
@@ -301,13 +303,13 @@ class Nickname extends Model {
             where objector_nick_id is null $as_of_clause group by topic_num, camp_num) cz,
             (select t.topic_num, t.topic_name, t.namespace, t.go_live_time from topic t,
             (select ts.topic_num, max(ts.go_live_time) as topic_max_glt from topic ts
-            where ts.namespace_id=$namespace and ts.objector_nick_id is null $as_of_clause group by ts.topic_num) tz
-            where t.namespace_id=$namespace and t.topic_num = tz.topic_num and t.go_live_time = tz.topic_max_glt) uz
+            where ts.namespace_id=? and ts.objector_nick_id is null $as_of_clause group by ts.topic_num) tz
+            where t.namespace_id=? and t.topic_num = tz.topic_num and t.go_live_time = tz.topic_max_glt) uz
             where s.topic_num = cz.topic_num and s.camp_num=cz.camp_num and s.go_live_time = cz.camp_max_glt and s.topic_num=uz.topic_num) u
-            where u.topic_num = p.topic_num and ((u.camp_num = p.camp_num) or (u.camp_num = 1)) and p.nick_name_id = {$this->id} and
-            (p.start < $as_of_time) and ((p.end = 0) or (p.end > $as_of_time)) and u.go_live_time < $as_of_time $topic_num_cond order by u.submit_time DESC";
+            where u.topic_num = p.topic_num and ((u.camp_num = p.camp_num) or (u.camp_num = 1)) and p.nick_name_id = ? and
+            (p.start < ?) and ((p.end = 0) or (p.end > ?)) and u.go_live_time < ? $topic_num_cond order by u.submit_time DESC";
 
-            $results = DB::select($sql);
+            $results = DB::select($sql, $bindings);
 
             foreach ($results as $rs) {
                 $topic_num = $rs->topic_num;
@@ -383,15 +385,13 @@ class Nickname extends Model {
 
         if ((isset($filter['asof']) && $filter['asof'] == 'bydate')) {
                 $as_of_time = strtotime(date('Y-m-d H:i:s', strtotime($filter['asofdate'])));
-                $as_of_clause = "and go_live_time < $as_of_time";
-        } else {
-            $as_of_clause = 'and go_live_time < ' . $as_of_time;
         }
 
         if(isset($filter['nofilter']) && $filter['nofilter']){
                     $as_of_time  = time();
-                    $as_of_clause = 'and go_live_time < ' . $as_of_time;
             }
+        $as_of_clause = 'and go_live_time < ?';
+        $bindings = self::supportCampListBindings($as_of_time, (int) $namespace, (int) $this->id);
 
         $sql = "select u.topic_num, u.camp_num, u.title,u.camp_name, p.support_order, p.delegate_nick_name_id from support p,
         (select s.title,s.topic_num,s.camp_name,s.submit_time,s.go_live_time, s.camp_num from camp s,
@@ -399,14 +399,24 @@ class Nickname extends Model {
                 where objector_nick_id is null $as_of_clause group by topic_num, camp_num) cz,
                 (select t.topic_num, t.topic_name, t.namespace, t.go_live_time from topic t,
                     (select ts.topic_num, max(ts.go_live_time) as topic_max_glt from topic ts
-                        where ts.namespace_id=$namespace and ts.objector_nick_id is null $as_of_clause group by ts.topic_num) tz
-                            where t.namespace_id=$namespace and t.topic_num = tz.topic_num and t.go_live_time = tz.topic_max_glt) uz
+                        where ts.namespace_id=? and ts.objector_nick_id is null $as_of_clause group by ts.topic_num) tz
+                            where t.namespace_id=? and t.topic_num = tz.topic_num and t.go_live_time = tz.topic_max_glt) uz
                 where s.topic_num = cz.topic_num and s.camp_num=cz.camp_num and s.go_live_time = cz.camp_max_glt and s.topic_num=uz.topic_num) u
-        where u.topic_num = p.topic_num and ((u.camp_num = p.camp_num) or (u.camp_num = 1)) and p.nick_name_id = {$this->id} and
-        (p.start < $as_of_time) and ((p.end = 0) or (p.end > $as_of_time)) and u.go_live_time < $as_of_time $topic_num_cond order by p.support_order ASC, u.submit_time DESC";
+        where u.topic_num = p.topic_num and ((u.camp_num = p.camp_num) or (u.camp_num = 1)) and p.nick_name_id = ? and
+        (p.start < ?) and ((p.end = 0) or (p.end > ?)) and u.go_live_time < ? $topic_num_cond order by p.support_order ASC, u.submit_time DESC";
 
-        $results = DB::select($sql);
+        $results = DB::select($sql, $bindings);
         return $results;
+    }
+
+    /**
+     * Bindings for the support-camp-list SQL, in placeholder order:
+     * cz as-of, ts namespace, ts as-of, t namespace, nick id, p.start, p.end, u.go_live_time.
+     */
+    private static function supportCampListBindings($asOfTime, int $namespace, int $nickId): array
+    {
+        $asOf = (int) $asOfTime;
+        return [$asOf, $namespace, $asOf, $namespace, $nickId, $asOf, $asOf, $asOf];
     }
 
     public static function personNicknameIds() {
