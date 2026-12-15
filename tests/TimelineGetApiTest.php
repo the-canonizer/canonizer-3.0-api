@@ -16,8 +16,9 @@ class TimelineGetApiTest extends TestCase
      */
     public function testTimelineGetApiWithEmptyFormData()
     {
+        // Build 6 M1: timeline/get validates via TimelineFindRequest (ApiFormRequest), so 400 + ErrorResource, was 422.
         $response = $this->json('POST', '/api/v1/timeline/get', []);
-        $response->assertStatus(422);
+        $response->assertStatus(400)->assertJsonPath('status_code', 400);
     }
 
     /**

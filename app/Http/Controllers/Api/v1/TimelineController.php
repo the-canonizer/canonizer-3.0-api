@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\TimelineFindRequest;
 use App\Http\Requests\TimelineStoreRequest;
 use App\Http\Resources\TimelineResource;
 use App\Services\Api\v1\TimelineService;
@@ -41,7 +42,7 @@ class TimelineController extends Controller
         }
     }
 
-    public function find(TimelineStoreRequest $request)
+    public function find(TimelineFindRequest $request)
     {
         try{
             $topicNumber = (int) $request->input('topic_num');
@@ -54,7 +55,7 @@ class TimelineController extends Controller
 
             if ((!$mongoTree || !count($mongoTree)) && $topicExistInMySql) {
                 // Artisan::call returns the exit code (0 on success), so refetch unconditionally.
-                Artisan::call('timeline:all '.$topicNumber.' '.$algorithm);
+                Artisan::call('timeline:all', ['topic_num' => $topicNumber, 'algorithm_id' => $algorithm]);
                 $mongoTree = TimelineRepository::findTimeline($conditions);
             }
        

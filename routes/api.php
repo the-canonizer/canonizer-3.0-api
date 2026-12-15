@@ -279,7 +279,22 @@ Route::group(['prefix' => 'v1'], function () {
             return response()->json(['message' => 'All topic timelines generated successfully.']);
         })->middleware('auth.service.admin');
         Route::get('/adding-specific-topic/{topic_num}/{algorithm_id}', function (string $topic_num = null, string $algorithm_id = null) {
-            \Illuminate\Support\Facades\Artisan::call("timeline:all $topic_num $algorithm_id");
+            // Build 6 M1: validate, then pass an argument array (never a command string).
+            $errors = [];
+            if (!ctype_digit((string) $topic_num)) {
+                $errors['topic_num'] = ['The topic num must be an integer.'];
+            }
+            if (!in_array($algorithm_id, \App\Services\Api\v1\AlgorithmService::getAlgorithmKeyList('timeline'), true)) {
+                $errors['algorithm'] = ['The selected algorithm is invalid.'];
+            }
+            if ($errors) {
+                return (new \App\Http\Resources\ErrorResource((object) [
+                    'status_code' => 400,
+                    'message' => 'The given data was invalid.',
+                    'error' => $errors,
+                ]))->response()->setStatusCode(400);
+            }
+            \Illuminate\Support\Facades\Artisan::call('timeline:all', ['topic_num' => (int) $topic_num, 'algorithm_id' => $algorithm_id]);
             return response()->json(['message' => 'Specific topic timelines generated successfully.']);
         })->middleware('auth.service.admin');
     });

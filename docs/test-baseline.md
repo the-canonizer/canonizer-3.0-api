@@ -343,3 +343,23 @@ Full suite (one run, HEAD `28b22620` plus `tests/TimelineRawSqlTraceTest.php`): 
 New tests: `tests/TimelineRawSqlTraceTest.php` (2 tests, 7 assertions). They are trace tests, not failing-first: both passed on the unchanged code, which confirms no request text reaches the SQL in either row.
 
 Open (measured here, not investigated): starting from an empty DB, one full run leaves 1 topic, 1 person, 1 nick_name, 1 oauth_client, 6 trees and 2 timelines. Build 3 M4 measured "counts unchanged" on a non-empty DB, so these may be rows that tests create once if missing (e.g. a shared Passport client). Check with a second run: if counts stay the same, it is a one-time fixture, not a leak.
+
+## Build 6 M1: Artisan command-string injection on timeline routes (2026-12-15)
+
+Failing-first run of `tests/TimelineArtisanInjectionTest.php` on unfixed code (HEAD `0ad09e1f` + new test file): **9 tests, 8 failures**, observed status per test:
+
+| Test | Before fix | After fix |
+|---|---|---|
+| `test_get_rejects_option_injection` (`blind_popularity --help`) | 200 | 400 |
+| `test_get_rejects_extra_token` (`blind_popularity 1`) | 500 | 400 |
+| `test_get_rejects_unlisted_method_name` (`campTreeCount`) | 200 | 400 |
+| `test_get_rejects_empty_algorithm_and_keeps_timelines` (`''`) | 422 (empty string → null → `required`) | 400, timeline doc kept |
+| `test_get_rejects_non_string_algorithm` (array) | 422 | 400 |
+| `test_admin_route_rejects_injected_algorithm` (`blind_popularity%20--help`) | 200 | 400 |
+| `test_admin_route_rejects_blank_algorithm_and_keeps_timelines` (`%20`) | 200 (command ran with no algorithm, the delete-all path) | 400, timeline doc kept |
+| `test_admin_route_rejects_non_digit_topic` (`1%20--x`) | 500 | 400 |
+| `test_get_valid_blind_popularity_shape_unchanged` | pass (200) | pass (200) |
+
+Changed test: `TimelineGetApiTest::testTimelineGetApiWithEmptyFormData` now expects 400 + `status_code` 400 (was 422), because `timeline/get` validates through `TimelineFindRequest` (`ApiFormRequest`).
+
+Full suite after the fix (existing test DB, not rebuilt): **706 tests, 1733 assertions, 0 failures, 0 errors, 1 skipped** (exit 0).
