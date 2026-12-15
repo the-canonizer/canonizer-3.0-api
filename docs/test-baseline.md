@@ -327,3 +327,19 @@ With `use DatabaseTransactions;` removed from `ClientTokenReproductionTest`, `Te
 ### Still leaking
 - None measured for the listed tables over two consecutive full runs. Not checked: Elasticsearch test data, and tables outside the list above.
 - Leftover rows from earlier runs are still present (see counts). A rebuild per "Build 2 M6: rebuilding the test databases" removes them.
+
+## Build 5 M2: trace of the last two raw-SQL rows, full run on a fresh test DB (2026-12-15)
+
+Target checked through Laravel config (not by reading `.env.testing`): `mysql_testing` = `127.0.0.1:33306/canonizer_testing`, `MONGODB_DB=canonizer_testing` (`phpunit.xml:17`). Rebuilt with the three commands in "Build 2 M6: rebuilding the test databases".
+
+| Stage | topic | camp | person | nick_name | support | statement | news_feed | oauth_clients | oauth_access_tokens | trees | timelines |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before rebuild | 53 | 52 | 157 | 40 | 0 | 0 | 0 | 13 | 25 | 487 | 47 |
+| After rebuild | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| After full run | 1 | 0 | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 6 | 2 |
+
+Full suite (one run, HEAD `28b22620` plus `tests/TimelineRawSqlTraceTest.php`): **697 tests, 1688 assertions, 0 failures, 0 errors, 1 skipped**, 10:47 (exit 0). The skip is not identified in this run (no `--display-skipped`); the known self-skip is the all-supported-camps shape test (see `docs/consolidation-audit.md`, Build 4 M2).
+
+New tests: `tests/TimelineRawSqlTraceTest.php` (2 tests, 7 assertions). They are trace tests, not failing-first: both passed on the unchanged code, which confirms no request text reaches the SQL in either row.
+
+Open (measured here, not investigated): starting from an empty DB, one full run leaves 1 topic, 1 person, 1 nick_name, 1 oauth_client, 6 trees and 2 timelines. Build 3 M4 measured "counts unchanged" on a non-empty DB, so these may be rows that tests create once if missing (e.g. a shared Passport client). Check with a second run: if counts stay the same, it is a one-time fixture, not a leak.
