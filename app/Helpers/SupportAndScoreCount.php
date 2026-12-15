@@ -9,12 +9,23 @@ use App\Models\Topic;
 use App\Models\Support;
 use App\Models\Nickname;
 use App\Models\Algorithm;
+use App\Services\Api\v1\AlgorithmService;
 use Illuminate\Support\Arr;
 use DB;
 
 
 class SupportAndScoreCount
 {
+    /**
+     * Only allowlisted algorithm keys may be dispatched as Algorithm::{$algorithm}().
+     */
+    private function assertAllowedAlgorithm($algorithm): void
+    {
+        if (!in_array($algorithm, AlgorithmService::getAlgorithmKeyList('timeline'), true)) {
+            throw new \InvalidArgumentException('Invalid algorithm');
+        }
+    }
+
     private $traversetempArray = [];
     private $sessionTempArray = [];
 
@@ -182,6 +193,7 @@ class SupportAndScoreCount
      */
     public function getCampAndNickNameWiseSupportTree($algorithm, $topicNumber,$asOfTime)
     {
+        $this->assertAllowedAlgorithm($algorithm);
         $is_add_reminder_back_flag = 1;//($algorithm == 'blind_popularity') ? 1 : 0;
         $nick_name_support_tree=[];
         $nick_name_wise_support=[];
@@ -256,6 +268,7 @@ class SupportAndScoreCount
     }
 
     public function delegateSupportTree($algorithm, $topicNumber, $campnum, $delegateNickId, $parent_support_order, $parent_score,$multiSupport,$array=[],$asOfTime){
+        $this->assertAllowedAlgorithm($algorithm);
         try{
             $nick_name_support_tree=[];
             $nick_name_wise_support=[];

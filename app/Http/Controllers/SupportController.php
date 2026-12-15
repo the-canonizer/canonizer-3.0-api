@@ -11,6 +11,7 @@ use App\Models\Reasons;
 use App\Models\Support;
 use App\Models\Nickname;
 use Illuminate\Http\Request;
+use App\Http\Requests\SupportScoreAlgorithmRequest;
 use App\Helpers\TopicSupport;
 use App\Http\Request\Validate;
 use App\Facades\PushNotification;
@@ -563,7 +564,7 @@ class SupportController extends Controller
      *     )
      * )
      */
-    public function getCampSupportAndCount(Request $request) 
+    public function getCampSupportAndCount(SupportScoreAlgorithmRequest $request) 
     {
         $all = $request->all();
         $algorithm = $all['algorithm'];
@@ -644,7 +645,7 @@ class SupportController extends Controller
      * )
      */
 
-    public function getCampTotalSupportScore(Request $request)
+    public function getCampTotalSupportScore(SupportScoreAlgorithmRequest $request)
     {
         $all = $request->all();
         $algorithm = $all['algorithm'];
