@@ -385,3 +385,9 @@ New file `tests/CampServiceAlgorithmAllowlistTest.php`, run on the pre-fix code 
 Pre-fix run: 11 tests, 5 failures. No existing test changed.
 
 Full suite after the fix (existing test DB, not rebuilt): **717 tests, 1773 assertions, 0 failures, 0 errors, 1 skipped** (exit 0).
+
+## Build 6 M3: TopicSupport caller trace (2026-12-15)
+
+No application code changed. New file-scan test `tests/TopicSupportDeadCodeTraceTest.php` (no DB): `test_traverse_methods_have_no_caller_outside_topic_support_model`, `test_topic_support_model_recursion_is_its_only_caller`, `test_topic_support_facade_is_not_used`, all pass. Failing-first does not apply (no fix; the tests fail if a caller is added later).
+
+Full suite (existing test DB, not rebuilt): **720 tests, 2517 assertions, 0 failures, 0 errors, 1 skipped** (exit 0).
