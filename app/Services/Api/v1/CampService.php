@@ -11,6 +11,7 @@ use App\Models\TopicSupport;
 use App\Models\CampSubscription;
 use App\Models\TopicTag;
 use App\Services\Api\v1\AlgorithmService;
+use App\Exceptions\Camp\InvalidAlgorithmException;
 use App\Services\Api\v1\TopicService;
 use App\Helpers\DateTimeHelper;
 use App\Helpers\UtilHelper;
@@ -338,8 +339,20 @@ class CampService
         }
     }
 
+    /**
+     * Build 6 M2: $algorithm is dispatched as $algorithmService->{$algorithm}, so only names on the
+     * timeline algorithm list may reach it. Strict match; one argument only (a second one allows anything).
+     */
+    private function assertAllowedAlgorithm($algorithm): void
+    {
+        if (!in_array($algorithm, AlgorithmService::getAlgorithmKeyList('timeline'), true)) {
+            throw new InvalidAlgorithmException('The selected algorithm is invalid.');
+        }
+    }
+
     public function getCampAndNickNameWiseSupportTree($algorithm, $topicNumber, $asOfTime)
     {
+        $this->assertAllowedAlgorithm($algorithm);
         try {
             $is_add_reminder_back_flag = 1;
             $nick_name_support_tree = [];
@@ -411,6 +424,7 @@ class CampService
 
     public function delegateSupportTree($algorithm, $topicNumber, $campnum, $delegateNickId, $parent_support_order, $parent_score, $multiSupport, $array = [], $asOfTime = null)
     {
+        $this->assertAllowedAlgorithm($algorithm);
         try {
             $nick_name_support_tree = [];
             $nick_name_wise_support = [];

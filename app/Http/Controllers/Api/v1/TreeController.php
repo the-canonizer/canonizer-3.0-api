@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\v1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\TreeStoreRequest;
+use App\Http\Requests\TreeFindRequest;
+use App\Exceptions\Camp\InvalidAlgorithmException;
 use App\Http\Resources\TreeResource;
 use App\Services\Api\v1\TreeService;
 use App\Services\Api\v1\CampService;
@@ -32,7 +34,7 @@ class TreeController extends Controller
         return new TreeResource(array($tree));
     }
 
-    public function find(TreeStoreRequest $request)
+    public function find(TreeFindRequest $request)
     {
         try {
             $topicNumber = (int) $request->input('topic_num');
@@ -137,6 +139,8 @@ class TreeController extends Controller
             }
 
             return $responseArray;
+        } catch (InvalidAlgorithmException $e) {
+            return TreeFindRequest::invalidAlgorithmResponse(['algorithm' => [$e->getMessage()]]);
         } catch (Throwable $e) {
             return response()->json((new UtilHelper())->exceptionResponse($e, $request->input('tracing') ?? false), 500);
         }

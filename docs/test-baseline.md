@@ -363,3 +363,25 @@ Failing-first run of `tests/TimelineArtisanInjectionTest.php` on unfixed code (H
 Changed test: `TimelineGetApiTest::testTimelineGetApiWithEmptyFormData` now expects 400 + `status_code` 400 (was 422), because `timeline/get` validates through `TimelineFindRequest` (`ApiFormRequest`).
 
 Full suite after the fix (existing test DB, not rebuilt): **706 tests, 1733 assertions, 0 failures, 0 errors, 1 skipped** (exit 0).
+
+## Build 6 M2: algorithm allowlist before CampService dynamic dispatch on tree/get (2026-12-15)
+
+New file `tests/CampServiceAlgorithmAllowlistTest.php`, run on the pre-fix code (`2d749a4f`) and after the fix:
+
+| Test | Before | After |
+|---|---|---|
+| `test_tree_get_rejects_method_name_getCacheAlgorithms` | fail (500) | pass (400) |
+| `test_tree_get_rejects_shareAlgo` | fail (200) | pass (400) |
+| `test_tree_get_rejects_differently_cased_algorithm` (`Blind_Popularity`) | fail (200) | pass (400) |
+| `test_camp_service_rejects_unlisted_algorithm_directly` | fail (no throw) | pass |
+| `test_camp_service_delegate_tree_rejects_unlisted_algorithm` | fail (no throw) | pass |
+| `test_camp_service_allows_listed_algorithm_directly` | pass | pass |
+| `test_tree_get_blind_popularity_unchanged` (score/full_score 2/2) | pass | pass |
+| `test_tree_get_christian_unchanged` (score/full_score 0/0, MySQL path) | pass | pass |
+| `test_tree_get_empty_algorithm_still_422` | pass | pass |
+| `test_tree_get_unknown_topic_still_404` | pass | pass |
+| `test_tree_store_still_uses_tree_store_request` | pass | pass |
+
+Pre-fix run: 11 tests, 5 failures. No existing test changed.
+
+Full suite after the fix (existing test DB, not rebuilt): **717 tests, 1773 assertions, 0 failures, 0 errors, 1 skipped** (exit 0).
